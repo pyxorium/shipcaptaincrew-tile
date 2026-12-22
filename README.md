@@ -5,8 +5,8 @@ plays it, with a choice added: once the crew is aboard, stop, or gamble the carg
 WebAssembly engine, `engine/engine.wasm`, which the tile's page will play through and which any host can ask to
 check a saved game, so the host keeps no copy of the rules.
 
-**Status:** stage 1, the engine, its tests and the fast test page, and stage 2, the tile's page with its
-sounds (Dec 22 2026). Publishing comes next.
+**Status:** stage 1, the engine, its tests and the fast test page, stage 2, the tile's page with its
+sounds, and stage 3, the declaration, the lexicon and the publishing scripts (Dec 22 2026). Saving in Raku comes next.
 
 ## The rules
 
@@ -107,6 +107,31 @@ host that saves, counts a streak and remembers a game over a reload.
   page sends `{ type: "keep", data }` unasked, since a reload gives no warning; a host hands the latest back in `start`.
 - **The streak:** `{ kind: "streak", current, longest }` in the kit's channel, once the host knows them and again just
   before it answers a save. Two numbers, no dates.
+
+## What it promises
+
+`tile/declaration.json` says what the game asks of a host and promises: no network; not told who is playing; one record
+type, one daily a day, today's or yesterday's; free games never saved; the player's own past dailies read by the host, for
+the once-a-day rule and the streak, with only the two numbers handed over; a game remembered in the browser; never saved to
+a file with progress; and that the days are picked. It is a **version 2** declaration: a host refuses any entry it doesn't
+know (`test/declaration-v2.mjs` is the check). A host approves three files together, by their CIDs: the engine, the
+declaration and the lexicon copy (`scripts/publish-tile.mjs` lists them). A change to the look, the words or the sounds
+changes none of them.
+
+## The record
+
+`cafe.thunderbird.shipcaptaincrew.game` (`lexicons/`), written by the host into the player's own account: `mode`, `day`,
+`order`, `moves`, `ending`, `crewRoll`, `rolls`, `cargo` and `score` from the game; `$type`, `game`, `engine`,
+`declaration` and `createdAt` from the host. To check one, ask the engine about its day and moves: it must answer with
+exactly the other fields (`tile/scc-record.js`). `declaration` says which promises a record claims, not that they were kept.
+
+## Publishing (from thunderbird.cafe)
+
+- `node scripts/publish-lexicons.mjs` (`--dry-run` first): the lexicon; the Wix TXT record `_lexicon.shipcaptaincrew`
+  (value `did=did:plc:6vxjigxrqizmbo56gojxico3`) says the name is thunderbird.cafe's.
+- `node scripts/publish-tile.mjs` (`--dry-run` first): the tile. The first run makes a new record; later runs update it in
+  place. It publishes only the approved set, and only with the lexicon as published.
+- Both write their part of `published.json` (commit it). The app password: `$env:BSKY_APP_PASSWORD`, or asked for.
 
 ## The sounds
 

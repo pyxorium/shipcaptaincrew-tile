@@ -19,6 +19,10 @@ if SHOTS: SHOTS.mkdir(parents=True, exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.wasm': 'application/wasm', '.js': 'text/javascript'}
     def log_message(self, *a): pass
+    def end_headers(self):
+        # The policy Robin's tile loader puts on every tile (stricter than Raku's), so a tile that passes here runs there too.
+        if self.path.startswith('/tile/'): self.send_header('Content-Security-Policy', "default-src 'self' blob: data:; script-src 'self' blob: data: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' blob: data: 'unsafe-inline'; connect-src 'self' blob: data:; frame-src 'self' blob: data:; worker-src 'self'; form-action 'self'; manifest-src 'none'; object-src 'none'; base-uri 'self'")
+        super().end_headers()
 BREAKS = {'tags': '#rows{display:grid!important}', 'clouds': '#theatre .cl svg{width:200px!important}', 'slip': '#order{top:45%!important}', 'spill': '.btn{white-space:nowrap;width:60px!important;min-width:0!important;flex:none!important;overflow:hidden}'}
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=str(ROOT)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
