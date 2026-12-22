@@ -8,6 +8,7 @@
     "build-engine": "node scripts/build-engine.mjs",
     "check-engine": "node scripts/build-engine.mjs --check",
     "simulate": "node scripts/simulate.mjs",
+    "dev": "node scripts/dev.mjs",
     "try-page": "node tools/make-try-page.mjs"
   }
 }

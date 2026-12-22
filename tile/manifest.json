@@ -1,0 +1,5 @@
+{
+  "name": "Ship, Captain and Crew",
+  "description": "A daily dice game at sea: find your ship, captain and crew, then bring the cargo home or gamble it on another roll. Each day has the same dice for everyone and an order from the harbor that changes what the cargo is worth. Free play too. Its rules run as a WebAssembly engine any host can ask to check a saved game.",
+  "sizing": { "width": 480, "height": 680 }
+}

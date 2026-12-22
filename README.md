@@ -5,7 +5,8 @@ plays it, with a choice added: once the crew is aboard, stop, or gamble the carg
 WebAssembly engine, `engine/engine.wasm`, which the tile's page will play through and which any host can ask to
 check a saved game, so the host keeps no copy of the rules.
 
-**Status:** stage 1, the engine, its tests and the fast test page (Dec 22 2026). The tile's page comes next.
+**Status:** stage 1, the engine, its tests and the fast test page, and stage 2, the tile's page (Dec 22 2026). The
+sounds come next, then publishing.
 
 ## The rules
 
@@ -89,6 +90,23 @@ Worked out exactly; `npm run simulate` plays them through the engine.
 | `gap` | 6.28 | 1.2% | 3.03 |
 | `spare` | 10.89 | 1.0% | 10.02 |
 
+## The page
+
+`tile/` is the web tile: `index.html` (the look), `game.js` (the play, all through the engine), `scenery.js` (the sea in
+WebGL with a simpler 2D one behind it, the rain, the ship's rocking), `orders.js` (the orders in words), `keep.js` and
+`scc-record.js`, with copies of `engine.wasm` and `engine.js` and the Game Host Kit's `game-client.js`. It asks for nothing
+from the network, and makes no claims about its host.
+
+`npm run dev`, then http://127.0.0.1:5320/ plays it on its own, and http://127.0.0.1:5320/host plays it in a stand-in
+host that saves, counts a streak and remembers a game over a reload.
+
+**What it asks of a host,** beyond the Game Host Kit's messages for saving:
+
+- **Remembering a game** (`keep.js`): the save-state messages State Counter speaks, and one more. After every move the
+  page sends `{ type: "keep", data }` unasked, since a reload gives no warning; a host hands the latest back in `start`.
+- **The streak:** `{ kind: "streak", current, longest }` in the kit's channel, once the host knows them and again just
+  before it answers a save. Two numbers, no dates.
+
 ## Trying the rules
 
 `tools/try-many-days.html` opens with a double click: the real engine's dice for real days, one after another, with a
@@ -100,6 +118,12 @@ running count beside other ways to play. `npm run try-page` rebuilds it after a 
 engine and reference identical after every move**; every way to play 90 real days checks to its own result; tampered and
 malformed games refused; the picked days, the tree of dice, snake eyes, the orders and the streak; and 27 copies of the engine,
 each with one rule broken, all caught (this one needs clang, and is skipped without it). `SCC_GAMES=2000` for a quick run.
+
+`python test/browser/check_tile.py` (Playwright with Chromium; about 3 minutes): the page at fourteen sizes, from a 300 x 250
+card to a wide window, with nothing outside, covered or spilling (`--wide` tries it with wider letters, `--break tags`
+shows the check catching a fault); in the stand-in host, a reload in the middle of a game, saving, declining, the streak
+before and after, copying from a frame on another site, a daily saved after midnight, and kept data that isn't a real game;
+and the sea with WebGL dropping out, and still for reduced motion.
 
 `npm run check-engine` rebuilds the engine to a temporary file and says whether it matches the committed one (needs
 clang 18.1.3). `tools/all-seeds.c` tried every one of the 4,294,967,296 seeds: each finds its dice within 27

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+  Ship, Captain and Crew: a daily dice web tile.
+
+  RULES: in engine.wasm (built from engine/shipcaptaincrew.c in pyxorium/shipcaptaincrew-tile). This page never decides
+  anything: it tells the engine each move and shows what the engine says. The record it sends to save is the engine's own
+  result, so a host can check a saved game by asking the very same engine.
+
+  FILES: game.js plays; scenery.js draws the sea, the rain and the ship's rocking; orders.js words the harbor's orders;
+  keep.js lets a host remember a game; scc-record.js is the record; engine.js loads the engine; game-client.js is the Game
+  Host Kit's helper, an exact copy.
+
+  LOOK: a paper theatre, all drawn in code. The harbor's order is pinned up all game. With reduced motion the sea is
+  still and the dice are simply there. The messages keep their full reading time either way.
+
+  HOST: Save shows only when the host offers it. What a host promises is the host's to say, in its own frame, so this page
+  makes no claims about it. On its own the game just plays, and nothing is remembered.
+
+  CSP: no network; WebAssembly allowed.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' blob: data: 'unsafe-inline' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' blob: data: 'unsafe-inline'; form-action 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none';">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship, Captain and Crew</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--paper:#f4e8cd;--paper2:#e3d1a8;--ink:#1d2a3a;--red:#b5402d;--foam:#93dccf;--serif:"Palatino Linotype","Book Antiqua",Palatino,"Noto Serif",Georgia,serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b2230;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #ffd77a;outline-offset:2px}
+/* the tile */
+#tile{position:relative;overflow:hidden;width:100%;height:100%;container-type:size;background:#0b2230;font-family:var(--serif);user-select:none;-webkit-user-select:none}
+#tile canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tile{--d:min(14.5cqw,8.8cqh);--gap:min(3cqw,2cqh)}
+#theatre{position:absolute;left:0;right:0;top:0;height:36%;filter:brightness(var(--lit,1));transition:filter 1.6s;pointer-events:none}
+.hang{position:absolute;top:0;transform-origin:50% 0}
+.hang svg{display:block;overflow:visible;filter:drop-shadow(2px 4px 3px #0006)}
+.waves{position:absolute;left:-90px;right:-90px;height:30px;background-repeat:repeat-x;background-size:90px 30px}
+#wBack{bottom:7%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 30'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23508493'/%3E%3Cstop offset='1' stop-color='%23508493' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0 12Q22 12 45 2Q50 12 90 12V30H0Z'/%3E%3C/svg%3E")}
+#wFront{bottom:0;height:36px;background-size:120px 36px;left:-120px;right:-120px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23286072'/%3E%3Cstop offset='.4' stop-color='%23235466'/%3E%3Cstop offset='1' stop-color='%23174457' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='%2377a9ad' d='M0 13Q30 13 60 1Q66 13 120 13V17Q66 17 60 5Q30 17 0 17Z'/%3E%3Cpath fill='url(%23g)' d='M0 16Q30 16 60 4Q66 16 120 16V36H0Z'/%3E%3C/svg%3E")}
+#shipPos{position:absolute;left:50%;bottom:3%;height:84%;aspect-ratio:300/230;transform:translateX(-50%) translateX(-90cqw);transition:transform 2.4s cubic-bezier(.2,.7,.25,1)}
+#shipPos.in{transform:translateX(-50%)}
+#rock{width:100%;height:100%;transform-origin:50% 88%}
+#rock svg{width:100%;height:100%;overflow:visible;display:block}
+.cut{filter:drop-shadow(2px 3px 2px #0005)}
+.pop{transform:translateY(75px);opacity:0;transition:transform .7s cubic-bezier(.3,1.6,.5,1),opacity .15s}
+.pop.in{transform:none;opacity:1}
+.crate{opacity:0;transform:translateY(-130px);transition:none}
+.crate.in{opacity:1;transform:none;transition:transform .55s cubic-bezier(.5,0,.8,1.25),opacity .1s}
+.crate.over{opacity:0;transform:translate(var(--tx),110px) rotate(var(--tr));transition:transform 1.25s cubic-bezier(.4,-.5,.8,.7),opacity .2s 1.03s}
+#lamp{position:absolute;left:50%;top:0;width:220px;height:220px;margin:-110px;border-radius:50%;background:radial-gradient(#ffdc8ccc,#ffb74d55 22%,#ff9a3c00 62%);opacity:0;transition:opacity 1.2s;pointer-events:none;mix-blend-mode:screen}
+#lamp.on{opacity:1}
+#tile #rain{opacity:0;transition:opacity 1.6s;pointer-events:none}
+#tile #rain.on{opacity:1}
+#flash{position:absolute;inset:0;background:#dbe8f2;opacity:0;pointer-events:none}
+#top{position:absolute;left:14px;right:14px;top:10px;display:flex;justify-content:space-between;align-items:center;color:#fff3da;font-size:15px;text-shadow:0 1px 3px #0009}
+#top{gap:8px;z-index:3}
+#top button{background:#1d2a3acc;color:#fff3da;border:1px solid #fff3da66;border-radius:3px;padding:3px 11px;min-height:32px;font-family:var(--serif);font-size:15px}
+#modes{display:flex}
+#modes button{border-radius:3px 0 0 3px}#modes button+button{border-radius:0 3px 3px 0;border-left:0}
+#modes button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+/* the harbor's order: a slip from the harbormaster, pinned up all game (SC37) */
+#order{position:absolute;left:16px;top:58px;width:min(196px,28cqw);background:var(--paper);color:var(--ink);padding:13px 13px 10px;font-size:16px;line-height:1.25;transform:rotate(-1.6deg);transform-origin:50% 0;box-shadow:2px 4px 6px #0007;z-index:2;text-wrap:balance}
+#order b{display:block;font-size:13px;font-weight:400;color:#5d5a4c;margin-bottom:1px}
+#order::before{content:"";position:absolute;left:50%;top:-5px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e58a72,var(--red) 55%,#7d2a1e);box-shadow:1px 2px 2px #0006}
+/* dice */
+#rows{position:absolute;top:38.5%;left:0;right:0;display:grid;justify-content:center;gap:calc(var(--gap) + 5px)}
+.drow{display:grid;grid-template-columns:repeat(5,var(--d));gap:var(--gap)}
+.slot{width:var(--d);height:var(--d);position:relative}
+.die{position:absolute;inset:0;border:0;padding:0;background:var(--paper);border-radius:13%;box-shadow:inset 0 0 0 1px #fff8,inset -2px -3px 0 var(--paper2),2px 5px 6px #0009;transform:rotate(var(--r,0deg));transition:opacity .5s,filter .5s,transform .25s;cursor:default}
+.die svg{width:100%;height:100%;display:block}
+.die.fall{animation:fall var(--ms) cubic-bezier(.45,0,.9,.6) both}
+.die.land{animation:land .45s ease-out}
+.die.found{animation:found .7s ease-out}
+@keyframes found{35%{transform:rotate(var(--r)) scale(1.2)}}
+@keyframes fall{from{transform:translateY(-34cqh) rotate(-300deg) scale(1.35);opacity:0}25%{opacity:1}to{transform:rotate(var(--r)) scale(1)}}
+@keyframes land{30%{transform:translateY(5px) rotate(var(--r)) scale(.93)}65%{transform:translateY(-2px) rotate(var(--r)) scale(1.02)}}
+.die.old{opacity:.42;filter:saturate(.6)}
+.die.locked{box-shadow:0 0 0 3px var(--foam),2px 5px 6px 2px #0009}
+.die.kept{opacity:.75}
+.die.pick{cursor:pointer}
+.die.pick:hover{transform:rotate(var(--r)) translateY(-3px)}
+.die.held{box-shadow:0 0 0 4px var(--red),2px 5px 8px 3px #0009;transform:translateY(-4px)}
+/* cargo dice sit in a thin crate, like the ones on the ship */
+.die.cargo::before{content:"";position:absolute;inset:-5px;border:5px solid;border-color:#d3a868 #b98a4c #a97a3f #c79a5b;border-radius:3px;box-shadow:0 0 0 1px #7a5429,inset 0 0 0 1px #7a5429,2px 4px 5px #0007;pointer-events:none}
+.die.cargo::after{content:"";position:absolute;inset:-5px;pointer-events:none;background:linear-gradient(45deg,#0000 calc(50% - 1.8px),#75491f calc(50% - 1.3px) calc(50% + 1.3px),#0000 calc(50% + 1.8px)) 0 0,linear-gradient(135deg,#0000 calc(50% - 1.8px),#75491f calc(50% - 1.3px) calc(50% + 1.3px),#0000 calc(50% + 1.8px)) 100% 0,linear-gradient(135deg,#0000 calc(50% - 1.8px),#75491f calc(50% - 1.3px) calc(50% + 1.3px),#0000 calc(50% + 1.8px)) 0 100%,linear-gradient(45deg,#0000 calc(50% - 1.8px),#75491f calc(50% - 1.3px) calc(50% + 1.3px),#0000 calc(50% + 1.8px)) 100% 100%;background-size:6px 6px;background-repeat:no-repeat}
+.die.cargo{border-radius:4px}
+.die.cargo.held{box-shadow:0 0 0 9px var(--red),2px 5px 8px 9px #0006}
+.snakeBox{stroke:#b5402d;animation:snakeBox 1.5s ease-in-out 6}
+@keyframes snakeBox{50%{stroke:#ee7a62;stroke-width:6}}
+.die.cargo+.tag{bottom:-13px}
+.tag{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);background:var(--foam);color:#0d2b33;font-size:12px;line-height:15px;padding:0 6px;border-radius:2px;white-space:nowrap;pointer-events:none;z-index:2}
+.tag.hold{background:var(--red);color:#fff}
+/* bottom */
+#deck{position:absolute;left:0;right:0;bottom:0;padding:0 14px max(12px,1.8cqh);display:grid;justify-items:center;gap:8px}
+#say{text-wrap:balance;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.3;padding:5px 14px;text-align:center;box-shadow:2px 3px 5px #0007;max-width:100%;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 50%,100% 100%,0 100%,7px 50%);padding-inline:20px}
+#news{text-wrap:balance;background:#132436e6;color:#fff3da;font-size:16px;line-height:1.3;padding:5px 16px;text-align:center;max-width:100%;border-radius:3px;box-shadow:2px 3px 5px #0006}
+#say.empty{visibility:hidden}
+#btns{display:flex;gap:10px}
+.btn{font-family:var(--serif);font-size:18px;min-height:44px;min-width:128px;padding:6px 18px;border:0;border-radius:4px;background:var(--red);color:#fff;box-shadow:inset 0 -3px 0 #0003,2px 4px 6px #0007}
+.btn.alt{background:var(--paper);color:var(--ink)}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.btn:disabled{background:#8b8577;color:#efe9da;cursor:default}
+/* slips */
+.slip{position:absolute;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);box-shadow:3px 6px 16px #000a}
+#rules{top:52px;width:min(92%,430px);padding:14px 20px 16px;z-index:9;font-size:15px}
+#rules ul{margin:4px 0 12px;padding-left:18px}#rules li{margin:5px 0}
+#card{top:38%;bottom:12px;width:min(94%,620px);padding:14px 20px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;animation:up .6s cubic-bezier(.2,.8,.3,1)}
+@keyframes up{from{transform:translate(-50%,110%)}}
+#card .head{display:flex;gap:16px;align-items:center}
+#total{text-align:center;font-size:15px;line-height:1.2}
+#score{font-size:62px;line-height:1;min-width:66px;text-align:center;font-weight:700;color:var(--red)}
+#card h2{margin:0;font-size:21px;line-height:1.2}#card .head p{margin:3px 0 0;font-size:15px}
+#map{width:100%;height:100%;min-height:0}
+#card .foot{display:flex;gap:8px;flex-wrap:wrap}
+#card .foot .btn{font-size:16px;min-width:0;flex:1;white-space:nowrap;padding:6px 10px}
+#card .foot .alt{background:var(--paper2)}
+#card{grid-template-rows:auto minmax(0,1fr) auto auto}
+#card .head p+p{margin-top:1px}
+#told{font-size:15px;min-height:0;margin:0}
+#told input{font:inherit;width:100%;border:1px solid #1d2a3a66;background:#fffaf0;color:var(--ink);padding:4px 8px;margin-top:4px}
+#rules{max-height:calc(100% - 60px);overflow:auto}
+/* a phone: the order across the top, the ship a little smaller under it */
+@container (max-width:560px){
+#order{left:50%;top:50px;width:max-content;max-width:calc(100% - 28px);transform:translateX(-50%) rotate(-.6deg);padding:8px 14px 5px;font-size:15px;text-align:center}
+#order b{font-size:12px;line-height:1.1;margin:0}
+#shipPos{height:70%}
+#moon{left:72%!important}#moon svg{margin-top:34px}.cl svg{margin-top:34px}#theatre .cl:nth-of-type(3){display:none}
+#card{top:36%}
+#card .foot{display:grid;grid-template-columns:1fr 1fr;gap:6px}#card .foot .btn{font-size:15px;padding:6px 5px}#card .foot .btn:last-child:nth-child(odd){grid-column:1/-1}
+.long{display:none}
+}
+/* a short frame (a card, a gallery): the dice on the left, the words and buttons beside them */
+@container (max-height:520px){
+.slot,.drow{--d:min(9.2cqw,10.6cqh);--gap:min(1.8cqw,1.6cqh)}
+#theatre{height:40%}
+#rows{top:43%;left:2%;right:auto;gap:calc(var(--gap) + 3px)}
+.tag{display:none}
+.die.locked{box-shadow:0 0 0 2px var(--foam)}
+.die.cargo::before{inset:-3px;border-width:3px}.die.cargo::after{display:none}
+#top{left:6px;right:6px;top:5px}#top button{font-size:12px;min-height:24px;padding:1px 7px}
+.long{display:none}
+#order{left:6px;top:35px;width:min(30cqw,190px);max-width:none;transform:rotate(-1deg);padding:6px 8px 4px;font-size:clamp(11px,4.4cqh,15px);text-align:left}
+#order b{display:none}
+#order::before{width:8px;height:8px;top:-3px}
+#moon{left:74%!important}#moon svg{width:max(20px,9cqh);height:auto;margin-top:0}.cl{left:52%!important}#theatre .cl svg{width:max(40px,17cqh);height:auto;margin-top:0}
+#deck{left:auto;right:2%;width:calc(94% - 5*min(9.2cqw,10.6cqh) - 4*min(1.8cqw,1.6cqh));top:43%;bottom:2%;padding:0;gap:4px;align-content:center}
+#say,#news{font-size:clamp(11px,4.6cqh,15px);line-height:1.2;padding:3px 12px}
+#btns{gap:6px;width:100%}
+.btn{font-size:clamp(12px,5cqh,16px);min-width:0;min-height:30px;flex:1;padding:3px 5px}
+#card{top:34px;bottom:4px;width:calc(100% - 12px);padding:8px 12px;gap:3px}
+#card h2{font-size:clamp(14px,6cqh,19px)}#card .head p,#total,#told{font-size:clamp(11px,4.6cqh,15px);margin:0}
+#score{font-size:clamp(30px,15cqh,56px);min-width:44px}
+#card .foot{display:flex;gap:5px}#card .foot .btn{font-size:clamp(11px,4.6cqh,15px);min-height:28px;padding:2px 4px}
+#rules{top:4px;max-height:calc(100% - 8px);width:calc(100% - 12px);font-size:13px;padding:8px 14px;z-index:9}
+}
+@container (max-height:520px){#order.done{display:none}}
+@container (max-height:300px) and (max-width:360px){#order{width:42cqw;top:32px;font-size:11px;line-height:1.15;padding:5px 7px 3px}#say,#news{font-size:10.5px;line-height:1.15;padding:2px 10px}.btn{font-size:11.5px;padding:2px 3px}}
+@container (max-height:330px){#map{display:none}#card{grid-template-rows:auto auto auto;align-content:center}}
+.still *, .still{animation:none!important;transition:none!important}
+</style>
+</head>
+<body>
+<main id="tile">
+<canvas id="gl"></canvas><canvas id="c2" hidden></canvas>
+<div id="theatre">
+ <div class="hang" id="moon" style="left:80%"><svg width="60" height="96" viewBox="0 0 60 96"><path d="M30 -30V34" stroke="#fff3da77"/><circle cx="30" cy="62" r="26" fill="#f6e7bd"/><circle cx="22" cy="55" r="5" fill="#e4d09b"/><circle cx="37" cy="70" r="7" fill="#e4d09b"/><circle cx="40" cy="52" r="3" fill="#e4d09b"/></svg></div>
+ <div class="hang cl" style="left:7%"><svg width="120" height="100" viewBox="0 0 120 100"><path d="M36 -30V60M86 -30V60" stroke="#fff3da55"/><path d="M8 88Q2 68 24 68Q28 46 50 54Q66 38 82 56Q108 52 112 88Z" fill="#c9a9a4"/><path d="M20 92Q18 78 36 80Q46 66 62 78Q84 70 90 92Z" fill="#e2c6b6"/></svg></div>
+ <div class="hang cl" style="left:62%"><svg width="84" height="70" viewBox="0 0 120 100"><path d="M60 -30V60" stroke="#fff3da55"/><path d="M8 88Q2 66 28 68Q40 44 64 56Q104 50 112 88Z" fill="#b797a0"/></svg></div>
+ <div class="waves" id="wBack"></div>
+ <div id="shipPos"><div id="rock"><svg viewBox="0 0 300 230">
+  <g class="cut"><rect x="143" y="14" width="7" height="160" fill="#6a452b"/><rect x="82" y="38" width="6" height="130" fill="#6a452b"/></g>
+  <g class="cut"><path d="M156 26Q214 62 226 128Q190 136 156 130Z" fill="#f2e4c3"/><path d="M156 82Q190 88 217 96L222 111Q188 104 156 100Z" fill="#c55a3e"/></g>
+  <g class="cut"><path d="M138 34Q110 74 96 130Q118 136 138 132Z" fill="#e6d3a8"/></g>
+  <path class="cut" d="M150 14Q168 6 184 16Q170 20 150 26Z" fill="#b5402d"/>
+  <g id="crewG" class="pop"><g class="cut"><path d="M176 176V150Q188 140 200 150V176Z" fill="#f4e8cd"/><path d="M176 153H200V156.2H176Z" fill="#b5402d"/><path d="M176 160H200V163.2H176Z" fill="#b5402d"/><path d="M176 167H200V170.2H176Z" fill="#b5402d"/><path d="M178 150Q175 128 188 127Q201 128 198 150Z" fill="#fbf5e6"/><path d="M196 140L208 144L196 147Z" fill="#e08a34"/><circle cx="193" cy="139" r="1.9" fill="#1d2a3a"/><path d="M177 134Q188 118 199 134Z" fill="#b5402d"/><circle cx="188" cy="124" r="3.2" fill="#f4e8cd"/>
+<path d="M204 177V153Q215 143 226 153V177Z" fill="#d9a441"/><path d="M206 155Q203 133 216 132Q229 133 226 155Z" fill="#fbf5e6"/><path d="M224 145L236 149L224 152Z" fill="#e08a34"/><circle cx="221" cy="144" r="1.9" fill="#1d2a3a"/><path d="M205 151Q215 157 226 151L225 156Q215 161 205 156Z" fill="#4c7c80"/><path d="M202 139Q209 127 216 127Q223 127 230 139Q216 134 202 139Z" fill="#d9a441"/></g></g>
+  <g id="capG" class="pop"><g class="cut"><path d="M34 172V130Q52 114 70 130V172Z" fill="#24364f"/><path d="M50 126H54V172H50Z" fill="#d9a441"/><path d="M40 126Q36 100 52 98Q68 100 64 126Q52 134 40 126Z" fill="#fbf5e6"/><path d="M62 108Q80 108 84 114Q76 119 62 117Z" fill="#e08a34"/><circle cx="58" cy="108" r="2.2" fill="#1d2a3a"/><path d="M34 104Q52 78 70 104Q52 97 34 104Z" fill="#1a273a"/><circle cx="52" cy="95" r="3" fill="#d9a441"/></g></g>
+  <g id="crA" class="crate" style="--tx:-90px;--tr:-140deg"></g><g id="crB" class="crate" style="--tx:-60px;--tr:120deg"></g>
+  <g class="cut"><path d="M14 152L72 160Q170 172 262 146L290 138Q276 206 236 216H66Q26 204 14 152Z" fill="#b5402d"/></g>
+  <path d="M19 166Q140 192 283 156L280 166Q140 203 22 177Z" fill="#f2e4c3"/><path d="M40 197Q150 214 262 193Q250 211 236 216H66Q50 211 40 197Z" fill="#7d2a1e"/>
+  <g fill="#24364f"><circle cx="106" cy="193" r="5"/><circle cx="146" cy="195" r="5"/><circle cx="186" cy="193" r="5"/></g>
+  <g id="lantern"><path d="M264 146V108H276" stroke="#6a452b" stroke-width="4" fill="none"/><rect id="glass" x="269" y="112" width="15" height="20" rx="2" fill="#4a4438" stroke="#2a2118" stroke-width="2.500"/></g>
+ </svg></div></div>
+ <div class="waves" id="wFront"></div>
+</div>
+<div id="lamp"></div><canvas id="rain"></canvas><div id="flash"></div>
+<div id="rows"></div>
+<div id="top"><div id="modes"><button id="dailyBtn" aria-pressed="true"></button><button id="freeBtn" aria-pressed="false">Free play</button></div><button id="rBtn" aria-expanded="false">Rules</button></div>
+<div id="order"><b>Harbor's order</b><span id="orderLine"></span></div>
+<div id="deck"><div id="news" role="status" aria-live="polite" hidden></div><div id="say" role="status" aria-live="polite"></div><div id="btns"></div></div>
+<section id="card" class="slip" aria-label="How it went" hidden><div class="head"><div id="total"><div id="score"></div>score</div><div><h2 id="cH"></h2><p id="cO"></p><p id="cP"></p></div></div><svg id="map" role="img"></svg><p id="told" role="status"></p><div class="foot" id="foot"></div></section>
+<section id="rules" class="slip" aria-label="Rules" hidden><ul>
+<li>You have four rolls to find a 6, a 5 and a 4, in that order: your ship, captain and crew. They keep themselves.</li>
+<li>The other two dice are your cargo. The harbor's order, pinned up at the top, says what it's worth.</li>
+<li>With rolls to spare, you can stop, or roll one or both cargo dice again. The new dice count, even if they're worse.</li>
+<li>Roll both and get two 1s, and the cargo sinks. Score 0.</li>
+<li>In the daily, everyone gets the same dice and the same order. Days are picked so that the crew always arrives with a roll to spare.</li>
+<li>Your streak counts the dailies you save. A missed day takes 3 off.</li>
+<li>Free play has its own dice and orders, for practice. Free games aren't saved.</li></ul><button class="btn" id="rClose">Close</button></section>
+</main>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
