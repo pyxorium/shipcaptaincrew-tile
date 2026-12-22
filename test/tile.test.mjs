@@ -51,7 +51,7 @@ test("the page's policy: no network, WebAssembly allowed, no address outside", (
   assert.match(csp, /default-src 'self' blob: data:;/);
   assert.match(csp, /'wasm-unsafe-eval'/);
   assert.doesNotMatch(csp, /connect-src|https?:/);
-  for (const f of ['index.html', 'game.js', 'scenery.js', 'keep.js', 'orders.js', 'scc-record.js', 'engine.js']) {
+  for (const f of ['index.html', 'game.js', 'scenery.js', 'sound.js', 'keep.js', 'orders.js', 'scc-record.js', 'engine.js']) {
     const code = read('tile', f).toString().replace(/<!--[\s\S]*?-->/g, '').replaceAll('http://www.w3.org/2000/svg', '');
     assert.doesNotMatch(code, /https?:\/\//, f);
   }
@@ -110,4 +110,16 @@ test('remembering: every point of a game comes back; anything else is dropped', 
   assert.equal(readKept({ ...good, daily: { ...good.daily, moves: ['stop'] } }, engine, DAY).daily, null, 'a move the rules refuse');
   assert.equal(readKept({ ...good, free: { seed: 2 ** 32, moves: [] } }, engine, DAY).mode, 'daily', 'no free game to show');
   for (const bad of [null, [], 'x', {}, { v: 2 }, { v: 1 }, { v: 1, daily: { day: DAY, moves: 'roll' } }, { v: 1, free: { seed: 7, moves: Array(9).fill('roll') } }]) assert.equal(readKept(bad, engine, DAY), null);
+});
+
+test('sound: every sound the game plays is there, sensible, and made in code', async () => {
+  const { SOUND_SETTINGS: s } = await import('../tile/sound.js');
+  const game = read('tile', 'game.js').toString();
+  const played = new Set([...game.matchAll(/sound\.play\('(\w+)'/g)].map((m) => m[1]).concat('home', 'homeHigh', 'ship', 'captain', 'crew'));
+  assert.deepEqual([...played].sort(), Object.keys(s.sounds).sort());
+  for (const [name, notes] of Object.entries(s.sounds)) for (const n of notes) {
+    assert.ok(['triangle', 'sine', 'square', 'sawtooth', 'noise'].includes(n.wave), name);
+    assert.ok(n.from >= 100 && n.to >= 100 && n.at >= 0 && n.dur > 0 && n.dur < 4 && n.gain > 0 && n.gain <= 1 && n.attack < n.dur, `${name}: ${JSON.stringify(n)}`);
+  }
+  assert.doesNotMatch(read('tile', 'index.html') + game, /<audio|new Audio|\.(mp3|wav|ogg|m4a)\b/);
 });

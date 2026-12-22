@@ -2,7 +2,7 @@
 
     python test/browser/check_tile.py                 everything (a few minutes)
     python test/browser/check_tile.py --shots DIR     and leave pictures in DIR
-    python test/browser/check_tile.py --only layout   one part: layout, host, sea
+    python test/browser/check_tile.py --only layout   one part: layout, host, sea, sound
 
 The page's clock is run by hand, so a game takes a moment and any day can be today. Nothing is fetched from outside.
 """
@@ -245,9 +245,53 @@ def sea(browser):
     pg.click('#btns .btn'); pg.clock.run_for(100); ok('reduced motion: the dice are simply there', pg.evaluate("document.querySelectorAll('.die.fall').length") == 0); pg.context.close()
     ok('no errors in the sea', not errors, errors[:4])
 
+def sound(browser):
+    errors = []
+    # Writes down each sound as the game asks for it, and still plays it.
+    real = (ROOT / 'tile' / 'sound.js').read_text('utf-8')
+    spy = real.replace('export function createSoundEngine', 'function realEngine') + '''
+window.heard = []; window.contexts = 0;
+const AC = window.AudioContext; window.AudioContext = class extends AC { constructor(...a) { super(...a); window.contexts++; window.audio = this; } };
+export function createSoundEngine(s) { const e = realEngine(s), play = e.play, sea = e.sea; let off = false; const mute = e.mute;
+  e.mute = (on) => { off = on; mute(on); };
+  e.play = (n, t) => { if (!off) window.heard.push(n); play(n, t); }; e.sea = (v) => { window.heard.push(v === null ? 'sea off' : 'sea ' + v.toFixed(3)); sea(v); }; return e; }'''
+    def begin(calm=False, when='2026-12-23T19:00:00Z', query=''):
+        pg = page_for(browser, 980, 720, errors, when=when, calm=calm)
+        pg.route('**/sound.js', lambda r: r.fulfill(body=spy, content_type='text/javascript'))
+        pg.goto(f'{BASE}/tile/index.html?water=2d{query}'); pg.wait_for_selector('#btns .btn'); pg.clock.run_for(200); return pg
+    heard = lambda pg: pg.evaluate('window.heard.splice(0)')
+    pg = begin(); ok('nothing sounds before the first tap', pg.evaluate('window.contexts') == 0)
+    ok('the sea is calm at the start', heard(pg)[-1] == 'sea 0.000')
+    # a game that sinks on its first gamble after a one-roll hunt, and one that comes home high
+    pick = node("""const f={};for(let s=1;s<90000&&!(f.sunk&&f.high);s++){e.startFree(s);e.move('roll');if(e.state().phase!=='cargo'||e.state().order==='rough')continue;const w=e.state().worth;
+      if(w>=11&&!f.high)f.high=s; e.move('both');if(e.state().ending==='sunk'&&!f.sunk)f.sunk=s;}console.log(JSON.stringify(f))""")
+    pg.context.close(); pg = begin(query=f"&seed={pick['sunk']}"); pg.click('#freeBtn'); pg.clock.run_for(200); heard(pg)
+    pg.click('#btns .btn'); settle(pg, pg); h = heard(pg)
+    ok('the hunt: a rattle, five landings, then the ship, the captain and the crew', [x for x in h if not x.startswith('sea')] == ['rattle'] + ['land'] * 5 + ['ship', 'captain', 'crew', 'crate', 'crate'], h)
+    ok('one audio context, running', pg.evaluate("[window.contexts, window.audio.state]") == [1, 'running'])
+    pg.locator('#rows button.die').nth(0).click(); pg.locator('#rows button.die').nth(0).click(); ok('a knock for holding and letting go', heard(pg) == ['hold', 'hold'])
+    do(pg, pg, 'both'); h = heard(pg)
+    ok('snake eyes: two splashes, the dice, thunder, the crates, the sinking', h == ['sea 0.275', 'splash', 'splash', 'rattle', 'land', 'land', 'sea 1.000', 'thunder', 'crate', 'crate', 'sunk', 'splash', 'splash', 'sea off'], h)
+    pg.context.close(); pg = begin(query=f"&seed={pick['high']}"); pg.click('#freeBtn'); pg.clock.run_for(200); pg.click('#btns .btn'); settle(pg, pg); heard(pg); do(pg, pg, 'stop')
+    ok('home with 11 or more: the brighter chord, then the sea falls quiet', [x for x in heard(pg) if x in ('home', 'homeHigh', 'sea off')] == ['homeHigh', 'sea off'])
+    pg.click('#muteBtn'); heard(pg); ok('muted: says so', pg.get_attribute('#muteBtn', 'aria-pressed') == 'true' and 'off' in pg.get_attribute('#muteBtn', 'aria-label'))
+    pg.click('text=Play again'); settle(pg, pg); pg.click('#btns .btn'); settle(pg, pg); ok('muted: no sound at all', [x for x in heard(pg) if not x.startswith('sea')] == [])
+    pg.click('#muteBtn'); ok('and back on', heard(pg) == ['click']); pg.context.close()
+    pg = begin(calm=True, query=f"&seed={pick['sunk']}"); pg.click('#freeBtn'); pg.clock.run_for(200); heard(pg); pg.click('#btns .btn'); settle(pg, pg)
+    ok('reduced motion: the dice land once, together, and the rest still sounds', [x for x in heard(pg) if not x.startswith('sea')] == ['land', 'ship', 'captain', 'crew', 'crate', 'crate']); pg.context.close()
+    # the tuning page
+    pg = page_for(browser, 1100, 800, errors); pg.goto(f'{BASE}/tools/sound-tuning.html'); pg.wait_for_selector('.play')
+    same = pg.evaluate("window.settingsText()"); mine = real[real.index('export const SOUND_SETTINGS'):]; mine = mine[:mine.index('\n};') + 3]
+    ok('Copy settings, unchanged, gives back the game\'s own', json.dumps(node(f"console.log(JSON.stringify((0,eval)('('+{json.dumps(same)}.replace('export const SOUND_SETTINGS = ','').replace(/;$/,'')+')')))")) == json.dumps(node("const {{SOUND_SETTINGS:s}}=await import('./tile/sound.js');console.log(JSON.stringify(s))".replace('{{', '{').replace('}}', '}'))))
+    pg.locator('section', has_text='A die lands').get_by_role('button', name='Louder').click(); ok('Louder changes it, and says so', 'gain: 0.325' in pg.evaluate("window.settingsText()") and pg.locator('section.changed').count() == 1)
+    pg.click('#reset'); ok('and back', pg.evaluate("window.settingsText()") == same and pg.locator('section.changed').count() == 0)
+    if SHOTS: pg.screenshot(path=str(SHOTS / 'tuning.png'))
+    pg.click('#game'); pg.clock.run_for(40000); pg.context.close()
+    ok('no errors in the sounds', not errors, errors[:4])
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
-    for part in (layout, host, sea):
+    for part in (layout, host, sea, sound):
         if args.only in (None, part.__name__): print(part.__name__, flush=True); part(browser)
     browser.close()
 print(f'{good} passed, {len(bad)} failed')

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tryPage } from '../tools/make-try-page.mjs';
+import { tuningPage } from '../tools/make-tuning-page.mjs';
 import { ORDER_CARDS as ORDERS } from '../tools/orders.js';
 import { loadEngine, ORDERS as NAMES } from '../engine/engine.js';
 
@@ -21,4 +22,9 @@ test('tools/orders.js pays what the engine pays', async () => {
     const s = engine.state();
     assert.equal(s.worth, ORDERS.find((o) => o.id === s.order).worth(...s.cargo, s.rollsLeft), `${s.order} ${s.cargo}`);
   }
+});
+
+test('tools/sound-tuning.html has the game\'s own sounds (else: npm run tuning-page)', () => {
+  const page = readFileSync(new URL('../tools/sound-tuning.html', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  assert.ok(page === tuningPage(), 'run: npm run tuning-page');
 });

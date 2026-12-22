@@ -9,7 +9,7 @@
   anything: it tells the engine each move and shows what the engine says. The record it sends to save is the engine's own
   result, so a host can check a saved game by asking the very same engine.
 
-  FILES: game.js plays; scenery.js draws the sea, the rain and the ship's rocking; orders.js words the harbor's orders;
+  FILES: game.js plays; scenery.js draws the sea, the rain and the ship's rocking; sound.js makes the sounds; orders.js words the harbor's orders;
   keep.js lets a host remember a game; scc-record.js is the record; engine.js loads the engine; game-client.js is the Game
   Host Kit's helper, an exact copy.
 
@@ -61,6 +61,8 @@ button{font:inherit;cursor:pointer}
 #top{gap:8px;z-index:3}
 #top button{background:#1d2a3acc;color:#fff3da;border:1px solid #fff3da66;border-radius:3px;padding:3px 11px;min-height:32px;font-family:var(--serif);font-size:15px}
 #modes{display:flex}
+#right{display:flex;gap:6px}
+#top #muteBtn{padding:0 7px;display:grid;place-items:center}#muteBtn svg{display:block;width:20px;height:20px}
 #modes button{border-radius:3px 0 0 3px}#modes button+button{border-radius:0 3px 3px 0;border-left:0}
 #modes button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
 /* the harbor's order: a slip from the harbormaster, pinned up all game (SC37) */
@@ -142,7 +144,7 @@ button{font:inherit;cursor:pointer}
 .tag{display:none}
 .die.locked{box-shadow:0 0 0 2px var(--foam)}
 .die.cargo::before{inset:-3px;border-width:3px}.die.cargo::after{display:none}
-#top{left:6px;right:6px;top:5px}#top button{font-size:12px;min-height:24px;padding:1px 7px}
+#top{left:6px;right:6px;top:5px}#top button{font-size:12px;min-height:24px;padding:1px 7px}#right{gap:4px}#top #muteBtn{padding:0 4px}#muteBtn svg{width:16px;height:16px}
 .long{display:none}
 #order{left:6px;top:35px;width:min(30cqw,190px);max-width:none;transform:rotate(-1deg);padding:6px 8px 4px;font-size:clamp(11px,4.4cqh,15px);text-align:left}
 #order b{display:none}
@@ -190,7 +192,7 @@ button{font:inherit;cursor:pointer}
 </div>
 <div id="lamp"></div><canvas id="rain"></canvas><div id="flash"></div>
 <div id="rows"></div>
-<div id="top"><div id="modes"><button id="dailyBtn" aria-pressed="true"></button><button id="freeBtn" aria-pressed="false">Free play</button></div><button id="rBtn" aria-expanded="false">Rules</button></div>
+<div id="top"><div id="modes"><button id="dailyBtn" aria-pressed="true"></button><button id="freeBtn" aria-pressed="false">Free play</button></div><div id="right"><button id="muteBtn" aria-pressed="false"></button><button id="rBtn" aria-expanded="false">Rules</button></div></div>
 <div id="order"><b>Harbor's order</b><span id="orderLine"></span></div>
 <div id="deck"><div id="news" role="status" aria-live="polite" hidden></div><div id="say" role="status" aria-live="polite"></div><div id="btns"></div></div>
 <section id="card" class="slip" aria-label="How it went" hidden><div class="head"><div id="total"><div id="score"></div>score</div><div><h2 id="cH"></h2><p id="cO"></p><p id="cP"></p></div></div><svg id="map" role="img"></svg><p id="told" role="status"></p><div class="foot" id="foot"></div></section>

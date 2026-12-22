@@ -4,6 +4,7 @@ import { loadEngine } from './engine.js';
 import { connectToHost } from './game-client.js';
 import { createScenery } from './scenery.js';
 import { ORDER_LINES } from './orders.js';
+import { createSoundEngine, SOUND_SETTINGS } from './sound.js';
 import { recordFromEngine, COLLECTION } from './scc-record.js';
 import { helloMessage, keepMessage, stateMessage, readDown, readKept, toData } from './keep.js';
 
@@ -21,6 +22,27 @@ calm.addEventListener('change', setStill);
 setStill();
 const read = (ms) => new Promise((r) => setTimeout(r, ms));                      // time to read a message: never shortened
 const wait = (ms) => new Promise((r) => setTimeout(r, still ? Math.min(ms, 60) : ms));
+
+// ---- sound (sound.js): on by default, silent until the first tap, muted for this visit by the speaker ----
+const sound = createSoundEngine(SOUND_SETTINGS);
+let muted = false;
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => sound.unlock(), { capture: true });
+document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
+/** The light and the weather, and the sea's sound with them: rougher as the night draws in, roughest in a storm. */
+function weather(w) {
+  scene.want(w);
+  const { night, storm } = scene.wants();
+  sound.sea(storm ? 1 : night * 0.55);
+}
+function drawMute() {
+  const b = $('#muteBtn'), label = muted ? 'Sound is off. Turn it on' : 'Sound is on. Mute it';
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5V14.500H7.500L12 18.500V5.500L7.500 9.500Z" fill="currentColor"/>${muted ? '<path d="M16 9.500L21 14.500M21 9.500L16 14.500"/>' : '<path d="M15.500 9.200Q17.500 12 15.500 14.800M18.300 6.800Q22 12 18.300 17.200"/>'}</svg>`;
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  b.setAttribute('aria-pressed', muted);
+}
+$('#muteBtn').onclick = () => { muted = !muted; sound.mute(muted); drawMute(); if (!muted) sound.play('click'); };
+drawMute();
 
 // ---- the games: today's daily, and one free game ----
 /** The calendar day in Denver, "2026-12-22". */
@@ -82,6 +104,7 @@ function tag(slot, text, cls = '') {
 }
 /** Dice falling into their places: [{ slot, v }], each given its el. */
 async function drop(list, tk) {
+  if (still) sound.play('land'); else sound.play('rattle');
   await Promise.all(list.map(async (o, n) => {
     const d = o.el = makeDie(o.v);
     if (still) { o.slot.append(d); return; }
@@ -98,6 +121,7 @@ async function drop(list, tk) {
     if (tk !== token) return;
     d.classList.replace('fall', 'land');
     scene.rippleAt(d, 1);
+    sound.play('land', 0.9 + n * 0.055);
   }));
   await wait(260);
 }
@@ -147,12 +171,14 @@ async function load(i, v) {
   g.getBoundingClientRect();
   g.classList.add('in');
   await wait(420);
+  sound.play('crate', i ? 1.08 : 1);
 }
 async function overboard(i) {
   CRATES[i].classList.remove('in');
   CRATES[i].classList.add('over');
   await wait(1150);
   scene.ripple(0.42 - i * 0.05, 0.385, 1.3);
+  sound.play('splash', i ? 1.12 : 1);
 }
 const aboard = (id, on) => $(id).classList.toggle('in', on);
 
@@ -179,7 +205,7 @@ function show() {
     g.setAttribute('class', 'crate');
     if (s.cargo && s.ending !== 'sunk') { drawCrate(i, s.cargo[i]); g.classList.add('in'); }
   });
-  scene.want({ night: s.crewRoll ? Math.min(1, (s.rolls - s.crewRoll) * 0.5) : 0, storm: s.ending === 'sunk' ? 1 : 0, lamp: s.crewRoll ? 1 : 0 });
+  weather({ night: s.crewRoll ? Math.min(1, (s.rolls - s.crewRoll) * 0.5) : 0, storm: s.ending === 'sunk' ? 1 : 0, lamp: s.crewRoll ? 1 : 0 });
   const past = cargos(s);
   s.rows.forEach((row, r) => {
     const places = addRow();
@@ -232,9 +258,10 @@ async function huntRoll() {
     o.el.classList.remove('land');
     o.el.classList.add('locked', 'found');
     tag(o.slot, CREW[o.v]);
+    sound.play(CREW[o.v]);
     if (o.v === 6) { news('A 6: your ship is in.', true); aboard('#shipPos', true); await read(1900); }
     if (o.v === 5) { news('A 5: the captain is aboard.', true); aboard('#capG', true); await read(1500); }
-    if (o.v === 4) { news('A 4: the crew is aboard.', true); aboard('#crewG', true); scene.want({ lamp: 1 }); await read(1500); }
+    if (o.v === 4) { news('A 4: the crew is aboard.', true); aboard('#crewG', true); weather({ lamp: 1 }); await read(1500); }
     if (tk !== token) return;
   }
   if (s.phase === 'hunt') {
@@ -262,7 +289,7 @@ function choose() {
     const d = makeDie(s.cargo[i], 'button');
     if (tilt) d.style.setProperty('--r', tilt);
     d.classList.add('pick', 'cargo');
-    d.onclick = () => { if (held.has(i)) held.delete(i); else held.add(i); options(); };
+    d.onclick = () => { if (held.has(i)) held.delete(i); else held.add(i); sound.play('hold', held.has(i) ? 1 : 1.15); options(); };
     slot.append(d);
   });
   options();
@@ -292,7 +319,7 @@ async function gamble(thrown) {
   say(both ? 'Both overboard…' : `The ${before.cargo[thrown[0]]} goes overboard…`);
   slots.forEach((slot) => slot.querySelector('.tag')?.remove());
   dim();
-  scene.want({ night: Math.min(1, scene.wants().night + 0.5) });
+  weather({ night: Math.min(1, scene.wants().night + 0.5) });
   await read(700);
   if (tk !== token) return;
   await Promise.all(thrown.map(async (i, n) => { await wait(n * 450); if (tk === token) await overboard(i); }));
@@ -322,14 +349,16 @@ async function gamble(thrown) {
 const snakeEyes = (s) => s.ending === 'sunk' && s.moves.at(-1) === 'both' && s.cargo[0] === 1 && s.cargo[1] === 1;
 async function sink(tk, s, thrown) {
   news(snakeEyes(s) ? 'Snake eyes: two 1s.' : 'A 1 in rough seas.');
-  scene.want({ storm: 1, night: 1 });
+  weather({ storm: 1, night: 1 });
   await wait(700);
   if (tk !== token) return;
+  sound.play('thunder');
   if (!still) $('#flash').animate([{ opacity: 0 }, { opacity: 0.5, offset: 0.12 }, { opacity: 0.12, offset: 0.4 }, { opacity: 0 }], { duration: 900 });
   for (const i of thrown) await load(i, s.cargo[i]);
   await read(900);
   if (tk !== token) return;
   say('A storm takes the cargo.');
+  sound.play('sunk');
   for (const i of [0, 1]) { await overboard(i); if (tk !== token) return; }
   await read(1500);
   if (tk === token) result(s);
@@ -341,7 +370,8 @@ async function home(s) {
   dim();
   rowsEl.lastElementChild.querySelectorAll('.die').forEach((d) => d.classList.remove('old', 'kept'));
   say(`Home with ${s.score}.`);
-  scene.want({ night: Math.max(0, scene.wants().night - 0.3) });
+  sound.play(s.score >= 11 ? 'homeHigh' : 'home');
+  weather({ night: Math.max(0, scene.wants().night - 0.3) });
   await read(1500);
   if (tk === token) result(s);
 }
@@ -362,6 +392,7 @@ function result(s) {
   $('#cO').textContent = ORDER_LINES[s.order];
   drawMap(s);
   drawFoot();
+  sound.sea(null);                                          // the sea falls quiet behind the card
   $('#deck').hidden = true;
   rowsEl.hidden = true;
   $('#order').classList.add('done');                       // (a small frame has no room for the slip too: the card says it)
@@ -388,6 +419,7 @@ function drawFoot() {
 }
 function peek() {
   const s = engine.state();
+  sound.play('click');
   $('#card').hidden = true;
   rowsEl.hidden = false;
   $('#order').classList.remove('done');
@@ -436,6 +468,7 @@ function resultText() {
   return `Ship, Captain and Crew, ${longDay(games.daily.day)}. ${s.ending === 'sunk' ? 'The cargo sank' : `Home with ${s.score}`}${after}.${line}`;
 }
 async function copy(e) {
+  sound.play('click');
   const b = e.currentTarget, text = resultText();
   // The old way first: it works inside a host's frame, where the newer one is usually blocked.
   const a = document.createElement('textarea');
@@ -462,6 +495,7 @@ async function copy(e) {
 async function save() {
   const daily = games.daily;
   if (games.mode !== 'daily' || saving) return;
+  sound.play('click');
   setEngine();
   const record = recordFromEngine(engine);
   if (!record) return;
@@ -478,6 +512,7 @@ async function save() {
 
 // ---- which game is showing ----
 function open(mode) {
+  sound.play('click');
   if (mode === 'daily' && games.daily.day !== today()) {
     // A new day. A finished daily that could still be saved stays; anything else makes way for today's.
     games.mode = 'daily';
@@ -490,7 +525,7 @@ function open(mode) {
 }
 $('#dailyBtn').onclick = () => { if (games.mode !== 'daily' || games.daily.day !== today()) open('daily'); };
 $('#freeBtn').onclick = () => { if (games.mode !== 'free') open('free'); };
-const rules = (on) => { $('#rules').hidden = !on; $('#rBtn').setAttribute('aria-expanded', on); if (on) $('#rClose').focus(); else $('#rBtn').focus(); };
+const rules = (on) => { sound.play('click'); $('#rules').hidden = !on; $('#rBtn').setAttribute('aria-expanded', on); if (on) $('#rClose').focus(); else $('#rBtn').focus(); };
 $('#rBtn').onclick = () => rules($('#rules').hidden);
 $('#rClose').onclick = () => rules(false);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#rules').hidden) rules(false); });

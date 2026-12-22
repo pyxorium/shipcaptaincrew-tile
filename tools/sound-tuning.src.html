@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship, Captain and Crew: tune the sounds</title>
+<style>
+  :root { --sea: #14303f; --deep: #0e2431; --paper: #f6efdf; --ink: #22313a; --soft: #b9cbd2; --crew: #93dccf; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--sea); color: var(--paper); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--deep); padding: 12px 20px; box-shadow: 0 2px 8px #0006; }
+  h1 { font: 600 21px/1.2 Georgia, serif; margin: 0 0 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  main { max-width: 1240px; margin: 0 auto; padding: 18px 20px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+  section { background: var(--deep); border-radius: 10px; padding: 14px; min-width: 0; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font: 600 17px/1.3 Georgia, serif; margin: 0; }
+  section p { margin: 2px 0 10px; color: var(--soft); font-size: 14px; }
+  button { font: inherit; font-weight: 600; min-height: 36px; padding: 4px 12px; border: 0; border-radius: 8px; background: var(--paper); color: var(--ink); cursor: pointer; }
+  button:hover { background: #fff; }
+  button.play { background: var(--crew); min-width: 74px; }
+  button.small { min-height: 28px; padding: 2px 9px; font-weight: 400; font-size: 14px; }
+  button[aria-pressed=true] { outline: 3px solid var(--crew); }
+  :focus-visible { outline: 3px solid var(--crew); outline-offset: 2px; }
+  .changed h2::after { content: " (changed)"; color: var(--crew); font-size: 14px; }
+  label { display: inline-flex; gap: 8px; align-items: center; }
+  input[type=range] { accent-color: var(--crew); width: 150px; }
+  input[type=number], select { font: inherit; font-size: 13px; width: 68px; padding: 3px 4px; border: 0; border-radius: 5px; background: var(--paper); color: var(--ink); }
+  select { width: 88px; }
+  details { margin-top: 10px; overflow-x: auto; } summary { cursor: pointer; color: var(--soft); font-size: 14px; }
+  table { border-collapse: collapse; margin-top: 6px; } th { text-align: left; font-weight: 400; font-size: 13px; color: var(--soft); } td, th { padding: 2px 4px 2px 0; }
+  #seaControls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 20px; margin-top: 10px; }
+  #seaControls label { justify-content: space-between; } output { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+  #note { color: var(--crew); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tune the sounds</h1>
+  <div class="bar">
+    <label>Volume <input type="range" id="volume" min="0" max="1" step="0.01"><output id="volumeOut"></output></label>
+    <button id="game">Play a whole game</button>
+    <span><button class="small" id="keepA">Keep as A</button> <button class="small" id="useA">Use A</button></span>
+    <span><button class="small" id="keepB">Keep as B</button> <button class="small" id="useB">Use B</button></span>
+    <button class="small" id="reset">Back to the game's sounds</button>
+    <button id="copy">Copy settings</button>
+    <span id="note" role="status"></span>
+  </div>
+</header>
+<main id="list"></main>
+<script type="module">
+/*SOUND*/
+const ABOUT = {
+  rattle: ['Rattle', 'The dice leave your hand.'],
+  land: ['A die lands', 'Once for each die, at a slightly different pitch each time.'],
+  ship: ['The ship comes in', 'The first of three rising notes.'],
+  captain: ['The captain comes aboard', 'The second note.'],
+  crew: ['The crew comes aboard', 'The third note, then the ship\'s bell.'],
+  hold: ['Holding a die', 'A soft wooden knock when you tap a cargo die.'],
+  crate: ['A crate is loaded', 'Once for each crate.'],
+  splash: ['A crate goes overboard', 'As it hits the water.'],
+  thunder: ['Thunder', 'Snake eyes, or a 1 in rough seas.'],
+  sunk: ['The cargo sinks', 'As the storm takes the crates.'],
+  home: ['Home', 'The bell and a chord.'],
+  homeHigh: ['Home with 11 or more', 'Two bells and a brighter chord.'],
+  click: ['A button', 'Rules, Free play, Copy result and the rest.'],
+};
+const SEA = [['gain', 'Loudness when calm', 0, 0.3, 0.005], ['rough', 'Loudness in a storm', 0, 0.5, 0.005], ['bright', 'Brightness when calm', 200, 2500, 10],
+  ['roughBright', 'Brightness in a storm', 200, 4000, 10], ['period', 'Seconds between swells', 2, 20, 0.5], ['swell', 'How much it swells', 0, 1, 0.05]];
+const FIELDS = [['from', 'from Hz', 1], ['to', 'to Hz', 1], ['at', 'at s', 0.01], ['dur', 'length s', 0.01], ['gain', 'loudness', 0.01], ['attack', 'rise s', 0.001]];
+const WAVES = ['triangle', 'sine', 'square', 'sawtooth', 'noise'];
+const $ = (id) => document.getElementById(id), copyOf = (v) => JSON.parse(JSON.stringify(v));
+const tidy = (v) => +(+v).toFixed(4);
+const original = copyOf(SOUND_SETTINGS), kept = { A: null, B: null };
+const settings = SOUND_SETTINGS, sound = createSoundEngine(settings);     // the engine reads settings each time it plays
+let level = null;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const note = (t) => { $('note').textContent = t; };
+const play = (name, tune) => { sound.unlock(); sound.play(name, tune); };
+const seaTo = (v) => { sound.unlock(); level = v; sound.sea(v); for (const b of document.querySelectorAll('[data-sea]')) b.setAttribute('aria-pressed', b.dataset.sea === String(v)); };
+const use = (v) => { settings.volume = v.volume; Object.assign(settings.sea, copyOf(v.sea)); for (const k of Object.keys(settings.sounds)) settings.sounds[k] = copyOf(v.sounds[k]); draw(); if (level !== null) sound.sea(level); sound.mute(false); };
+
+function draw() {
+  $('volume').value = settings.volume; $('volumeOut').textContent = Math.round(settings.volume * 100) + '%';
+  const list = $('list');
+  const open = new Set([...list.querySelectorAll('details[open]')].map((d) => d.dataset.name));
+  const mark = (box, name) => box.classList.toggle('changed', JSON.stringify(settings.sounds[name]) !== JSON.stringify(original.sounds[name]));
+  const sea = el('section', { className: 'wide' }, el('h2', {}, 'The sea'), el('p', {}, 'A quiet wash all through a game, rougher with each gamble. It should stay under everything else.'));
+  const row = el('div', { className: 'bar' });
+  for (const [t, v] of [['Calm', 0], ['One gamble', 0.275], ['Two gambles', 0.55], ['Storm', 1], ['Off', null]]) { const b = el('button', { className: 'play', onclick: () => seaTo(v) }, t); b.dataset.sea = String(v); b.setAttribute('aria-pressed', level === v); row.append(b); }
+  const controls = el('div', { id: 'seaControls' });
+  for (const [k, words, min, max, step] of SEA) {
+    const out = el('output', {}, String(settings.sea[k]));
+    controls.append(el('label', {}, words, el('input', { type: 'range', min, max, step, value: settings.sea[k], oninput: (e) => { settings.sea[k] = +e.target.value; out.textContent = e.target.value; if (level !== null) sound.sea(level); } }), out));
+  }
+  sea.append(row, controls);
+  list.replaceChildren(sea);
+  for (const [name, [title, when]] of Object.entries(ABOUT)) {
+    const box = el('section'), notes = settings.sounds[name];
+    const change = (f) => { notes.forEach(f); draw(); play(name); };
+    box.append(el('h2', {}, title), el('p', {}, when), el('div', { className: 'bar' },
+      el('button', { className: 'play', onclick: () => play(name) }, 'Play'),
+      el('span', {}, el('button', { className: 'small', onclick: () => change((n) => { n.gain = tidy(n.gain / 1.25); }) }, 'Quieter'), ' ', el('button', { className: 'small', onclick: () => change((n) => { n.gain = tidy(n.gain * 1.25); }) }, 'Louder')),
+      el('span', {}, el('button', { className: 'small', onclick: () => change((n) => { n.from = tidy(n.from / 1.0595); n.to = tidy(n.to / 1.0595); }) }, 'Lower'), ' ', el('button', { className: 'small', onclick: () => change((n) => { n.from = tidy(n.from * 1.0595); n.to = tidy(n.to * 1.0595); }) }, 'Higher')),
+      el('button', { className: 'small', onclick: () => { settings.sounds[name] = copyOf(original.sounds[name]); draw(); play(name); } }, 'Undo')));
+    const table = el('table', {}, el('tr', {}, el('th', {}, 'wave'), ...FIELDS.map(([, t]) => el('th', {}, t)), el('th')));
+    notes.forEach((n, i) => {
+      const wave = el('select', { onchange: (e) => { n.wave = e.target.value; mark(box, name); play(name); } }, ...WAVES.map((w) => el('option', { value: w, selected: w === n.wave }, w)));
+      wave.setAttribute('aria-label', `${title}, note ${i + 1}, wave`);
+      table.append(el('tr', {}, el('td', {}, wave), ...FIELDS.map(([k, t, step]) => { const f = el('input', { type: 'number', step, value: n[k], onchange: (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0) n[k] = v; mark(box, name); play(name); } }); f.setAttribute('aria-label', `${title}, note ${i + 1}, ${t}`); return el('td', {}, f); }),
+        el('td', {}, el('button', { className: 'small', title: 'Remove this note', onclick: () => { notes.splice(i, 1); draw(); } }, '×'))));
+    });
+    const d = el('details', { open: open.has(name) }, el('summary', {}, 'Every note'), table, el('button', { className: 'small', onclick: () => { const last = notes.at(-1) || { wave: 'triangle', from: 440, to: 440, at: 0, dur: 0.2, gain: 0.15, attack: 0.005 }; notes.push({ ...last, at: tidy(last.at + last.dur) }); draw(); } }, 'Add a note'));
+    d.dataset.name = name;
+    box.append(d);
+    mark(box, name);
+    list.append(box);
+  }
+}
+
+/** The text to put over SOUND_SETTINGS in tile/sound.js. */
+function settingsText(s) {
+  const lines = ['export const SOUND_SETTINGS = {', `  volume: ${tidy(s.volume)},`, `  sea: { ${Object.entries(s.sea).map(([k, v]) => `${k}: ${tidy(v)}`).join(', ')} },`, '  sounds: {'];
+  for (const [name, notes] of Object.entries(s.sounds)) {
+    lines.push(`    ${name}: [`);
+    for (const n of notes) lines.push(`      { ${Object.entries(n).map(([k, v]) => `${k}: ${k === 'wave' ? `"${v}"` : tidy(v)}`).join(', ')} },`);
+    lines.push('    ],');
+  }
+  return [...lines, '  },', '};'].join('\n');
+}
+window.settingsText = () => settingsText(settings);
+
+$('volume').oninput = (e) => { settings.volume = +e.target.value; $('volumeOut').textContent = Math.round(settings.volume * 100) + '%'; sound.unlock(); sound.mute(false); };
+$('reset').onclick = () => { use(original); note("Back to the game's sounds."); };
+for (const k of ['A', 'B']) {
+  $(`keep${k}`).onclick = () => { kept[k] = copyOf(settings); note(`Kept as ${k}.`); };
+  $(`use${k}`).onclick = () => { if (!kept[k]) { note(`Nothing is kept as ${k} yet.`); return; } use(kept[k]); note(`Using ${k}.`); };
+}
+$('copy').onclick = async () => {
+  const text = settingsText(settings);
+  try { await navigator.clipboard.writeText(text); } catch { const t = el('textarea', { value: text }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  note('Copied. Paste it into the chat.');
+};
+// A game's worth, at about the game's own pace: a good hunt, one gamble home, then a storm.
+let timers = [];
+$('game').onclick = () => {
+  timers.forEach(clearTimeout); timers = [];
+  let t = 0;
+  const at = (gap, f) => { t += gap; timers.push(setTimeout(f, t * 1000)); };
+  const roll = (n) => { at(0.3, () => play('rattle')); for (let i = 0; i < n; i++) at(i ? 0.15 : 0.65, () => play('land', 0.9 + i * 0.055)); };
+  at(0, () => { seaTo(0); note('Playing a whole game…'); });
+  roll(5); at(0.4, () => play('ship')); at(1.9, () => play('captain')); at(1.5, () => play('crew')); at(1.9, () => play('crate')); at(0.42, () => play('crate', 1.08));
+  at(1.2, () => play('hold')); at(0.8, () => { seaTo(0.275); }); at(1.8, () => play('splash')); roll(1); at(0.6, () => play('crate')); at(1.4, () => play('homeHigh'));
+  at(3.5, () => { seaTo(0.55); note('And one that goes wrong…'); }); at(1.8, () => play('splash')); at(0.45, () => play('splash', 1.12)); roll(2);
+  at(0.9, () => { seaTo(1); play('thunder'); }); at(2.4, () => play('sunk')); at(1.1, () => play('splash')); at(1.15, () => play('splash', 1.12)); at(3, () => { seaTo(null); note(''); });
+};
+draw();
+</script>
+</body>
+</html>

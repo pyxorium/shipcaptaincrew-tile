@@ -5,8 +5,8 @@ plays it, with a choice added: once the crew is aboard, stop, or gamble the carg
 WebAssembly engine, `engine/engine.wasm`, which the tile's page will play through and which any host can ask to
 check a saved game, so the host keeps no copy of the rules.
 
-**Status:** stage 1, the engine, its tests and the fast test page, and stage 2, the tile's page (Dec 22 2026). The
-sounds come next, then publishing.
+**Status:** stage 1, the engine, its tests and the fast test page, and stage 2, the tile's page with its
+sounds (Dec 22 2026). Publishing comes next.
 
 ## The rules
 
@@ -93,7 +93,8 @@ Worked out exactly; `npm run simulate` plays them through the engine.
 ## The page
 
 `tile/` is the web tile: `index.html` (the look), `game.js` (the play, all through the engine), `scenery.js` (the sea in
-WebGL with a simpler 2D one behind it, the rain, the ship's rocking), `orders.js` (the orders in words), `keep.js` and
+WebGL with a simpler 2D one behind it, the rain, the ship's rocking), `sound.js` (every sound, made in code: no
+sound files), `orders.js` (the orders in words), `keep.js` and
 `scc-record.js`, with copies of `engine.wasm` and `engine.js` and the Game Host Kit's `game-client.js`. It asks for nothing
 from the network, and makes no claims about its host.
 
@@ -106,6 +107,12 @@ host that saves, counts a streak and remembers a game over a reload.
   page sends `{ type: "keep", data }` unasked, since a reload gives no warning; a host hands the latest back in `start`.
 - **The streak:** `{ kind: "streak", current, longest }` in the kit's channel, once the host knows them and again just
   before it answers a save. Two numbers, no dates.
+
+## The sounds
+
+On by default, silent until the first tap, muted for the visit by the speaker at the top. `tools/sound-tuning.html` opens
+with a double click: every sound with louder, quieter, higher and lower, each note if you want it, the sea at every
+strength, two versions to compare, and "Copy settings" for `tile/sound.js`. After a change there: `npm run tuning-page`.
 
 ## Trying the rules
 
@@ -123,7 +130,7 @@ each with one rule broken, all caught (this one needs clang, and is skipped with
 card to a wide window, with nothing outside, covered or spilling (`--wide` tries it with wider letters, `--break tags`
 shows the check catching a fault); in the stand-in host, a reload in the middle of a game, saving, declining, the streak
 before and after, copying from a frame on another site, a daily saved after midnight, and kept data that isn't a real game;
-and the sea with WebGL dropping out, and still for reduced motion.
+the sea with WebGL dropping out, and still for reduced motion; and each sound at its moment, muted, and before the first tap.
 
 `npm run check-engine` rebuilds the engine to a temporary file and says whether it matches the committed one (needs
 clang 18.1.3). `tools/all-seeds.c` tried every one of the 4,294,967,296 seeds: each finds its dice within 27
