@@ -144,6 +144,11 @@ On by default, silent until the first tap, muted for the visit by the speaker at
 with a double click: every sound with louder, quieter, higher and lower, each note if you want it, the sea at every
 strength, two versions to compare, and "Copy settings" for `tile/sound.js`. After a change there: `npm run tuning-page`.
 
+**The listing on ATmosphere Games** (https://atmosphere.games/thunderbird.cafe/ship-captain-crew):
+`node scripts/publish-define.mjs` (`--dry-run` first) writes one `games.atmosphere.define` record, key `ship-captain-crew`,
+with the tile's own banner and icon. To change it, edit `buildRecord` there and run it again: the same key, updated in place.
+Run it after a revise too, so its date follows.
+
 ## Trying the rules
 
 `tools/try-many-days.html` opens with a double click: the real engine's dice for real days, one after another, with a

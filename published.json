@@ -60,5 +60,12 @@
         "replacedAt": "2026-12-23T00:04:07.921Z"
       }
     ]
+  },
+  "define": {
+    "uri": "at://did:plc:6vxjigxrqizmbo56gojxico3/games.atmosphere.define/ship-captain-crew",
+    "cid": "bafyreicalx4wvrehchnsgvkin4my5yfnafzwyrbub5ueminfrcx6a2mely",
+    "cover": "bafkreih72b5kfezqpz5i2sttmc2hanah5bmmxr4cle5ivebkiyylc2k5mi",
+    "icon": "bafkreieu2zfalkzklpj2qdg4p67hz7sthn27dxdukxfqvsgvn4durkfjw4",
+    "publishedAt": "2026-12-23T15:15:44.075Z"
   }
 }

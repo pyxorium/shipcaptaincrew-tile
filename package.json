@@ -9,6 +9,7 @@
     "check-engine": "node scripts/build-engine.mjs --check",
     "simulate": "node scripts/simulate.mjs",
     "dev": "node scripts/dev.mjs",
+    "publish-define": "node scripts/publish-define.mjs",
     "tuning-page": "node tools/make-tuning-page.mjs",
     "try-page": "node tools/make-try-page.mjs"
   }
