@@ -1,4 +1,4 @@
-// Ship, Captain and Crew: the page's play. Every rule is the engine's (engine.wasm); this file tells it each move, shows
+// Ship, Captain, and Crew: the page's play. Every rule is the engine's (engine.wasm); this file tells it each move, shows
 // what it says, and talks to a host. The words, the pace and the drawing are the approved mockup's (SC22 to SC27, SC37).
 import { loadEngine } from './engine.js';
 import { connectToHost } from './game-client.js';
@@ -189,7 +189,7 @@ function show() {
   held = new Set();
   rowsEl.replaceChildren();
   rowsEl.hidden = false;
-  $('#order').classList.remove('done');
+  done(false);
   $('#card').hidden = true;
   $('#rules').hidden = true;
   $('#deck').hidden = false;
@@ -197,6 +197,7 @@ function show() {
   news('');
   tile.classList.add('still');                              // no sailing in for what was already aboard
   drawTop(s);
+  showOrder(!s.rolls, !!s.rolls);
   const lockedAs = (v) => s.lockedOn[s.faces.findIndex((f, k) => f === v && s.lockedOn[k])];
   aboard('#shipPos', !!lockedAs(6));
   aboard('#capG', !!lockedAs(5));
@@ -233,6 +234,30 @@ function drawTop(s) {
   $('#freeBtn').setAttribute('aria-pressed', !daily);
   $('#orderLine').textContent = ORDER_LINES[s.order];
 }
+// The harbor's order: pinned up when a game begins, with no button. The first roll folds it into the Order button, which
+// opens and folds it from then on; so does a tap on the slip (SC38).
+const slip = $('#order'), orderButton = $('#oBtn');
+let folding = null;
+/** open: the slip is up. folds: the first roll is behind us, so the button is there. moving: fly between the two. */
+function showOrder(open, folds, moving = false) {
+  folding?.cancel();
+  folding = null;
+  orderButton.hidden = !folds;
+  orderButton.setAttribute('aria-expanded', open);
+  slip.classList.toggle('folds', folds);
+  slip.hidden = false;
+  if (!moving || still) { slip.hidden = !open; return; }
+  const a = slip.getBoundingClientRect(), b = orderButton.getBoundingClientRect();
+  if (!a.width || !b.width) { slip.hidden = !open; return; }
+  const away = { translate: `${b.left + b.width / 2 - a.left - a.width / 2}px ${b.top + b.height / 2 - a.top - a.height / 2}px`, scale: 0.15, opacity: 0.2 }, here = { translate: '0px 0px', scale: 1, opacity: 1 };
+  const fly = folding = slip.animate(open ? [away, here] : [here, away], { duration: open ? 260 : 420, easing: open ? 'ease-out' : 'ease-in' });
+  fly.onfinish = () => { if (folding === fly) { folding = null; slip.hidden = !open; } };
+}
+const toggleOrder = () => { sound.play('click'); showOrder(orderButton.getAttribute('aria-expanded') !== 'true', true, true); };
+orderButton.onclick = toggleOrder;
+slip.onclick = () => { if (slip.classList.contains('folds')) toggleOrder(); };
+/** A small frame has no room for the slip or its button beside the finished card, which says the order itself. */
+const done = (on) => { slip.classList.toggle('done', on); tile.classList.toggle('done', on); };
 /** What the hunt wants next. */
 function hunting(s) {
   const found = Object.keys(CREW).filter((v) => s.faces.some((f, k) => f === Number(v) && s.lockedOn[k])).length;
@@ -249,6 +274,7 @@ async function huntRoll() {
   say('');
   deckButtons(['Rolling…', null, { off: true }]);
   dim();
+  if (orderButton.hidden) showOrder(false, true, true);
   const s = play('roll'), places = addRow(), row = s.rows.at(-1);
   const list = row.map((v, k) => ({ v, k, slot: places[k] })).filter((o) => o.v);
   await drop(list, tk);
@@ -395,7 +421,7 @@ function result(s) {
   sound.sea(null);                                          // the sea falls quiet behind the card
   $('#deck').hidden = true;
   rowsEl.hidden = true;
-  $('#order').classList.add('done');                       // (a small frame has no room for the slip too: the card says it)
+  done(true);                       // (a small frame has no room for the slip too: the card says it)
   $('#card').hidden = false;
 }
 let host = null, streak = null, saving = '';
@@ -422,7 +448,7 @@ function peek() {
   sound.play('click');
   $('#card').hidden = true;
   rowsEl.hidden = false;
-  $('#order').classList.remove('done');
+  done(false);
   $('#deck').hidden = false;
   news('');
   say(s.ending === 'sunk' ? 'The cargo sank.' : `Home with ${s.score}.`);
@@ -462,10 +488,15 @@ function drawMap(s) {
 }
 
 // ---- copying the result: nothing of the day's dice is in it ----
+/** The daily's number: 1 on the day the game was first published. */
+const FIRST_DAY = '2026-12-22';
+const dayNumber = (day) => (Date.parse(day) - Date.parse(FIRST_DAY)) / 86400000 + 1;
+/** Two lines, and a third once the game is saved and the host has counted the streak. */
 function resultText() {
-  const s = engine.state(), after = [', no gambles', ', after one gamble', ', after two gambles', ', after three gambles'][gambles(s)];
-  const line = games.daily.saved && streak ? ` ${streak.current}-day streak.` : '';
-  return `Ship, Captain and Crew, ${longDay(games.daily.day)}. ${s.ending === 'sunk' ? 'The cargo sank' : `Home with ${s.score}`}${after}.${line}`;
+  const s = engine.state(), sunk = s.ending === 'sunk', after = ['no gambles', 'after one gamble', 'after two gambles', 'after three gambles'][gambles(s)];
+  const lines = [`${sunk ? '\u26c8\ufe0f' : '\u26f5'} Ship, Captain, and Crew #${dayNumber(games.daily.day)}`, `${sunk ? 'The cargo sank' : `Home with ${s.score}`}, ${after}.`];
+  if (games.daily.saved && streak) lines.push(`${streak.current}-day streak.`);
+  return lines.join('\n');
 }
 async function copy(e) {
   sound.play('click');
@@ -483,7 +514,8 @@ async function copy(e) {
   if (!ok) { try { await navigator.clipboard.writeText(text); ok = true; } catch { /* neither */ } }
   if (ok) { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy result'; }, 2200); return; }
   // Nothing may write to the clipboard from here: show the text, selected, to copy by hand.
-  const box = document.createElement('input');
+  const box = document.createElement('textarea');
+  box.rows = 3;
   box.readOnly = true;
   box.value = text;
   box.setAttribute('aria-label', 'Your result, to copy');

@@ -81,7 +81,7 @@ test('the files published, and the approved set', async () => {
   assert.deepEqual(readdirSync(new URL('../tile/', import.meta.url)).filter((f) => f !== 'manifest.json' && f !== 'index.html').map((f) => `/${f}`).sort(), FILES.map((f) => f.path).filter((p) => p !== '/').sort(), 'every file in tile\\ is published, and nothing else is there');
   for (const f of FILES.filter((x) => /javascript|html/.test(x.type))) assert.doesNotMatch(read(f.file.replaceAll('\\', '/')).toString(), /from ['"]\.\.\//, 'nothing from outside the tile');
   const m = readManifestFields(read('tile/manifest.json').toString());
-  assert.equal(m.name, 'Ship, Captain and Crew');
+  assert.equal(m.name, 'Ship, Captain, and Crew');
   assert.deepEqual(m.sizing, { width: 480, height: 680 });
   assert.equal(read('tile/banner.jpg').subarray(0, 2).toString('hex'), 'ffd8', 'the preview picture is a JPEG');
   const attrs = read('.gitattributes').toString();
@@ -158,7 +158,7 @@ test('the first publish: a new record from thunderbird.cafe, its manifest addres
   assert.deepEqual(rec.tile.icons, ICONS);
   assert.deepEqual(rec.tile.screenshots, [{ src: '/banner.jpg', sizes: '1280x720' }], 'the card\'s preview picture');
   assert.deepEqual(rec.tile.screenshots, SCREENSHOTS);
-  assert.equal(rec.tile.name, 'Ship, Captain and Crew');
+  assert.equal(rec.tile.name, 'Ship, Captain, and Crew');
   for (const f of FILES) assert.equal(rec.tile.resources[f.path].src.ref.$link, await rawCid(new Uint8Array(read(f.file.replaceAll('\\', '/')))));
   assert.equal(st.published.tile.uri, r.uri);
   assert.equal(st.published.tile.engine, ENGINE_CID);

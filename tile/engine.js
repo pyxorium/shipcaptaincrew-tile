@@ -1,4 +1,4 @@
-// Ship, Captain and Crew's engine loader, shared by the tile's page, the tests and hosts. No imports of its
+// Ship, Captain, and Crew's engine loader, shared by the tile's page, the tests and hosts. No imports of its
 // own and no network: hand it engine.wasm's bytes.
 //
 //   const engine = await loadEngine(bytes);     // refuses a module that asks for anything, or is over 64 KB
@@ -6,7 +6,7 @@
 //   engine.state();                             // the dice, what's locked, the cargo, the moves allowed, the result parts
 //   engine.move('roll');                        // true, or false if refused (nothing changes)
 //   engine.result();                            // the record's fields once the game is over (SC29), else null
-//   engine.label(), engine.line();              // "Ship, Captain and Crew · daily, Dec 22", "…: home with 11, after one gamble"
+//   engine.label(), engine.line();              // "Ship, Captain, and Crew · daily, Dec 22", "…: home with 11, after one gamble"
 //   engine.check({ mode, day | seed, moves })   // the standard question: { ok, result, label, line } | { ok: false, reason }
 //   engine.streak(days, today)                  // { current, longest } from the days saved, e.g. ['2026-12-21', …]
 //

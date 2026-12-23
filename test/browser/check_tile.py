@@ -2,7 +2,7 @@
 
     python test/browser/check_tile.py                 everything (a few minutes)
     python test/browser/check_tile.py --shots DIR     and leave pictures in DIR
-    python test/browser/check_tile.py --only layout   one part: layout, host, sea, sound
+    python test/browser/check_tile.py --only layout   one part: layout, order, taps, host, sea, sound
 
 The page's clock is run by hand, so a game takes a moment and any day can be today. Nothing is fetched from outside.
 """
@@ -117,7 +117,12 @@ def layout(browser):
             while True:
                 found += [f'{kind}, step {step}: {x}' for x in pg.evaluate(MEASURE)]
                 if SHOTS and (kind in ('four cargos, row', 'hunt of three, odd')): pg.screenshot(path=str(SHOTS / f"{w}x{h}-{kind.split(',')[0].replace(' ', '-')}-{step}.png"))
+                if step and (pg.is_visible('#order') or pg.is_visible('#oBtn') == (pg.is_visible('#card') and h <= 520)): found.append(f'{kind}, step {step}: the order should be behind its button')
                 if pg.is_visible('#card'): break
+                if step:                                        # the slip opened again in the middle of a game
+                    pg.click('#oBtn'); pg.clock.run_for(100); found += [f'{kind}, step {step}, order open: {x}' for x in pg.evaluate(MEASURE)]
+                    if not pg.is_visible('#order'): found.append('Order did not open the slip')
+                    pg.click('#oBtn'); pg.clock.run_for(100)
                 do(pg, pg, 'both')
                 step += 1
             pg.click('text=See the dice'); pg.clock.run_for(100)
@@ -130,6 +135,55 @@ def layout(browser):
         ok(f'{w} x {h}: nothing outside, covered or spilling', not found, '; '.join(dict.fromkeys(found))[:900])
         ok(f'{w} x {h}: no errors', not errors, errors[:3])
         print(f'  {w} x {h}', flush=True)
+
+def order(browser):
+    errors = []
+    pg = page_for(browser, 390, 720, errors); pg.goto(f'{BASE}/tile/index.html?water=2d&seed=7'); pg.wait_for_selector('#btns .btn'); pg.click('#freeBtn'); pg.clock.run_for(200)
+    up = lambda: (pg.is_visible('#order'), pg.is_visible('#oBtn'), pg.get_attribute('#oBtn', 'aria-expanded'))
+    ok('a game begins: the slip, and no button', up()[:2] == (True, False), up())
+    pg.click('#order'); ok('a tap on it then does nothing', up()[:2] == (True, False))
+    pg.click('#btns .btn'); pg.wait_for_timeout(700); ok('the first roll folds it into the button', up() == (False, True, 'false'), up()); settle(pg, pg)
+    pg.click('#oBtn'); pg.wait_for_timeout(450); ok('Order opens it, and stays, lit', up() == (True, True, 'true'), up())
+    pg.click('#oBtn'); pg.wait_for_timeout(600); ok('Order folds it', up() == (False, True, 'false'), up())
+    pg.click('#oBtn'); pg.wait_for_timeout(450); pg.click('#order'); pg.wait_for_timeout(600); ok('a tap on the slip folds it too', up() == (False, True, 'false'), up())
+    pg.click('#oBtn'); pg.click('#oBtn'); pg.click('#oBtn'); pg.wait_for_timeout(700); ok('pressed quickly, three times: open', up() == (True, True, 'true'), up())
+    pg.click('#dailyBtn'); pg.clock.run_for(200); ok('another game not begun: the slip, no button', up()[:2] == (True, False), up())
+    pg.click('#freeBtn'); pg.clock.run_for(200); ok('back to the one in play: folded', up() == (False, True, 'false'), up())
+    ok('no errors with the order', not errors, errors[:3]); pg.context.close()
+
+TILT = """() => { const of = (s) => { const m = new DOMMatrix(getComputedStyle(document.querySelector(s)).transform); return s[1] === 'w' ? m.e : Math.atan2(m.b, m.a) * 180 / Math.PI; };
+  return { boat: of('#rock'), moon: of('#moon'), front: of('#wFront'), back: of('#wBack') }; }"""
+MIDDLE = """(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }"""
+BOAT = """() => { const r = [...document.querySelectorAll('#rock svg>.cut')].pop().getBoundingClientRect(); return [r.left + r.width * .5, r.top + r.height * .5]; }"""
+
+def taps(browser):
+    """The moon, the clouds, the boat and the birds answer a tap, settle again, and leave the game alone."""
+    seed = node("for(let s=1;;s++){e.startFree(s);e.move('roll');const t=e.state();if(t.phase==='cargo'){console.log(s);break;}}")
+    for w, h in ((390, 720), (760, 560), (480, 270), (300, 250)):
+        errors = []; size = f'{w}x{h}'
+        pg = page_for(browser, w, h, errors); pg.goto(f'{BASE}/tile/index.html?water=2d&seed={seed}'); pg.wait_for_selector('#btns .btn')
+        pg.click('#freeBtn'); pg.clock.run_for(400); pg.click('#btns .btn'); settle(pg, pg); pg.clock.run_for(3000)
+        before = pg.evaluate("document.querySelector('#rows').innerHTML + document.querySelector('#btns').innerHTML")
+        def swing(where, what, ms=1600, taps=1):
+            most = 0
+            for _ in range(taps): pg.mouse.click(*where); pg.clock.run_for(100)
+            for _ in range(ms // 100): pg.clock.run_for(100); most = max(most, abs(pg.evaluate(TILT)[what]))
+            return round(most, 1)
+        moon = pg.evaluate(MIDDLE, '#moon svg'); boat = pg.evaluate(BOAT)
+        a = swing(moon, 'moon'); b = swing(moon, 'moon', taps=6); pg.clock.run_for(6000); c = swing((w - 3, h * .33), 'moon')
+        ok(f'{size}: the moon swings, more with more taps but never wild, and settles', 6 < a < 14 and a < b < 18 and c < 1.5, (a, b, c))
+        a = swing(boat, 'boat'); pg.clock.run_for(6000); c = swing((w - 3, h * .33), 'boat'); ok(f'{size}: the boat rocks and settles', 3.5 < a < 9 and c < 2.2, (a, c))
+        x = pg.evaluate(TILT); pg.clock.run_for(300); y = pg.evaluate(TILT); pg.mouse.click(*boat); pg.clock.run_for(300); z = pg.evaluate(TILT)
+        d = lambda p, q, m: (q - p + m / 2) % m - m / 2
+        ok(f'{size}: the waves slosh, each its own way', d(y['front'], z['front'], 120) > d(x['front'], y['front'], 120) + 6 and d(y['back'], z['back'], 90) < d(x['back'], y['back'], 90) - 4, (x, y, z))
+        moving = "(ids) => ids.map(i => document.getElementById(i).getAnimations().length)"
+        pg.mouse.click(*pg.evaluate(MIDDLE, '#crewG')); one = pg.evaluate(moving, ['gullA', 'gullB', 'wing']); pg.mouse.click(*pg.evaluate(MIDDLE, '#capG')); two = pg.evaluate(moving, ['wing'])
+        ok(f'{size}: the crew hops, the captain salutes', one == [1, 1, 0] and two == [1], (one, two))
+        ok(f'{size}: the game is where it was', pg.evaluate("document.querySelector('#rows').innerHTML + document.querySelector('#btns').innerHTML") == before)
+        ok(f'{size}: no errors with the taps', not errors, errors[:3]); pg.context.close()
+    errors = []; pg = page_for(browser, 390, 720, errors, calm=True); pg.goto(f'{BASE}/tile/index.html?water=2d&seed={seed}'); pg.wait_for_selector('#btns .btn')
+    pg.mouse.click(*pg.evaluate(BOAT)); pg.mouse.click(*pg.evaluate(MIDDLE, '#moon svg')); pg.clock.run_for(300); s = pg.evaluate(TILT)
+    ok('reduced motion: nothing moves for a tap', abs(s['boat']) < .01 and abs(s['moon']) < .01, s); pg.context.close()
 
 def host(browser):
     errors = []
@@ -215,10 +269,10 @@ def host(browser):
         pg.keyboard.press('Control+V'); pg.wait_for_timeout(100)
         return said, pg.evaluate("document.querySelector('#pasteHere').value")
     end = 'The cargo sank' if plan['result']['ending'] == 'sunk' else f"Home with {plan['result']['score']}"
-    want = f'Ship, Captain and Crew, December 23. {end}, after one gamble.'
+    want = f"{'\u26c8\ufe0f' if plan['result']['ending'] == 'sunk' else '\u26f5'} Ship, Captain, and Crew #2\n{end}, after one gamble."
     got = copied(); ok('copied from another site\'s frame', got == ('Copied', want), got)
     fr.click('#save'); pg.wait_for_selector('#ask[open]'); pg.click('#ask button[value=yes]'); pg.wait_for_timeout(100); pg.clock.run_for(600); pg.wait_for_timeout(200)
-    pg.clock.run_for(2500); got = copied(); ok('once saved, the streak is in it', got[1] == want + ' 18-day streak.', got)
+    pg.clock.run_for(2500); got = copied(); ok('once saved, the streak is in it', got[1] == want + '\n18-day streak.', got)
     pg.context.close()
     # other hosts
     for query, name, want in (('?save=0', 'a host that can\'t save this game', None), ('?who=none', 'signed out', 'Save this game')):
@@ -295,7 +349,7 @@ export function createSoundEngine(s) { const e = realEngine(s), play = e.play, s
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
-    for part in (layout, host, sea, sound):
+    for part in (layout, order, taps, host, sea, sound):
         if args.only in (None, part.__name__): print(part.__name__, flush=True); part(browser)
     browser.close()
 print(f'{good} passed, {len(bad)} failed')

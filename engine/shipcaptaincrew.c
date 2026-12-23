@@ -1,5 +1,5 @@
 /*
-  Ship, Captain and Crew's rules engine (version 1), compiled to WebAssembly (engine.wasm).
+  Ship, Captain, and Crew's rules engine (version 1), compiled to WebAssembly (engine.wasm).
 
   Everything that decides a game, and nothing else: no page, no clock, no randomness
   beyond the seeded dice, no imports. The tile's page plays through it, and a host
@@ -338,7 +338,7 @@ static void put_2(int v) { put_char((char)('0' + (v / 10) % 10)); put_char((char
 static void put_quoted(const char *s) { put_char('"'); put_str(s); put_char('"'); }
 
 static void put_label(void) {
-  put_str("Ship, Captain and Crew \xC2\xB7 ");
+  put_str("Ship, Captain, and Crew \xC2\xB7 ");
   if (mode_ == MODE_DAILY) {
     put_str("daily, ");
     put_str(MONTH_NAME[month_ - 1]);
@@ -437,7 +437,7 @@ EXPORT(std_result) int std_result(void) {
   return out_len;
 }
 
-/* "Ship, Captain and Crew · daily, Dec 22" or "Ship, Captain and Crew · free play". */
+/* "Ship, Captain, and Crew · daily, Dec 22" or "Ship, Captain, and Crew · free play". */
 EXPORT(std_label) int std_label(void) {
   out_len = 0;
   if (mode_ != MODE_NONE) put_label();

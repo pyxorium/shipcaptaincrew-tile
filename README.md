@@ -1,4 +1,4 @@
-# Ship, Captain and Crew (web tile)
+# Ship, Captain, and Crew (web tile)
 
 A daily dice web tile, our own version of the classic game as [House Dice](https://pyxorium.tngl.io/dicestreak/)
 plays it, with a choice added: once the crew is aboard, stop, or gamble the cargo. Its rules run as a small
@@ -50,8 +50,8 @@ game's order comes from its seed.
 ## The engine
 
 - `engine/shipcaptaincrew.c`: the rules, in C (no imports, so it asks its host for nothing).
-- `engine/engine.wasm`: built from it with clang 18.1.3 (21,615 bytes,
-  `bafkreigggvmgxeapdtvcgkamwqcwyaubokj4mpp45sqtdkcbbdry5prkny`).
+- `engine/engine.wasm`: built from it with clang 18.1.3 (21,601 bytes,
+  `bafkreiav43lzidbp46hybo2cft2y2jeyhsoogtluwwfs6dyl2gahuwedx4`).
 - `engine/engine.js`: a small loader for the page, the tests and hosts.
 - `reference/scc-ref.mjs`: the same rules written separately in JavaScript, which the engine must match.
 
@@ -132,6 +132,11 @@ exactly the other fields (`tile/scc-record.js`). `declaration` says which promis
 - `node scripts/publish-tile.mjs` (`--dry-run` first): the tile. The first run makes a new record; later runs update it in
   place. It publishes only the approved set, and only with the lexicon as published.
 - Both write their part of `published.json` (commit it). The app password: `$env:BSKY_APP_PASSWORD`, or asked for.
+
+## Little taps
+
+The moon and the clouds swing, the boat rocks and the waves slosh, the crew hops and the captain salutes. Looks only (in
+`tile/scenery.js`); nothing moves with reduced motion.
 
 ## The sounds
 

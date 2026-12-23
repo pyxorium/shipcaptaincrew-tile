@@ -1,4 +1,4 @@
-// What a finished daily game of Ship, Captain and Crew sends its host to save, and how a host can check one: by asking
+// What a finished daily game of Ship, Captain, and Crew sends its host to save, and how a host can check one: by asking
 // the engine the standard question and comparing every field. The host adds $type, createdAt, which tile and version this
 // is (game) and, in Raku, the engine's and the declaration's CIDs.
 //

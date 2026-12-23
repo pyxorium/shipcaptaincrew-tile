@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-  Ship, Captain and Crew: a daily dice web tile.
+  Ship, Captain, and Crew: a daily dice web tile.
 
   RULES: in engine.wasm (built from engine/shipcaptaincrew.c in pyxorium/shipcaptaincrew-tile). This page never decides
   anything: it tells the engine each move and shows what the engine says. The record it sends to save is the engine's own
@@ -13,7 +13,9 @@
   keep.js lets a host remember a game; scc-record.js is the record; engine.js loads the engine; game-client.js is the Game
   Host Kit's helper, an exact copy.
 
-  LOOK: a paper theatre, all drawn in code. The harbor's order is pinned up all game. With reduced motion the sea is
+  LOOK: a paper theatre, all drawn in code. The harbor's order is pinned up when a game begins, and
+  folds into the Order button on the first roll; the button opens and folds it from then on.
+  A tap on the moon, a cloud, the boat or the birds moves it a little, just for fun. With reduced motion the sea is
   still and the dice are simply there. The messages keep their full reading time either way.
 
   HOST: Save shows only when the host offers it. What a host promises is the host's to say, in its own frame, so this page
@@ -24,7 +26,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' blob: data: 'unsafe-inline' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' blob: data: 'unsafe-inline'; form-action 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ship, Captain and Crew</title>
+<title>Ship, Captain, and Crew</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -65,7 +67,11 @@ button{font:inherit;cursor:pointer}
 #top #muteBtn{padding:0 7px;display:grid;place-items:center}#muteBtn svg{display:block;width:20px;height:20px}
 #modes button{border-radius:3px 0 0 3px}#modes button+button{border-radius:0 3px 3px 0;border-left:0}
 #modes button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-/* the harbor's order: a slip from the harbormaster, pinned up all game (SC37) */
+/* the harbor's order: a slip from the harbormaster, pinned up at the start, then behind the Order button (SC37, SC38) */
+#oBtn{display:inline-flex;align-items:center;gap:6px;margin-right:auto}
+#oBtn i{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e58a72,var(--red) 55%,#7d2a1e);box-shadow:0 1px 1px #0006}
+#top #oBtn[aria-expanded=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+#order.folds{cursor:pointer}
 #order{position:absolute;left:16px;top:58px;width:min(196px,28cqw);background:var(--paper);color:var(--ink);padding:13px 13px 10px;font-size:16px;line-height:1.25;transform:rotate(-1.6deg);transform-origin:50% 0;box-shadow:2px 4px 6px #0007;z-index:2;text-wrap:balance}
 #order b{display:block;font-size:13px;font-weight:400;color:#5d5a4c;margin-bottom:1px}
 #order::before{content:"";position:absolute;left:50%;top:-5px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e58a72,var(--red) 55%,#7d2a1e);box-shadow:1px 2px 2px #0006}
@@ -124,13 +130,14 @@ button{font:inherit;cursor:pointer}
 #card{grid-template-rows:auto minmax(0,1fr) auto auto}
 #card .head p+p{margin-top:1px}
 #told{font-size:15px;min-height:0;margin:0}
-#told input{font:inherit;width:100%;border:1px solid #1d2a3a66;background:#fffaf0;color:var(--ink);padding:4px 8px;margin-top:4px}
+#told textarea{resize:none;display:block;font:inherit;width:100%;border:1px solid #1d2a3a66;background:#fffaf0;color:var(--ink);padding:4px 8px;margin-top:4px}
 #rules{max-height:calc(100% - 60px);overflow:auto}
 /* a phone: the order across the top, the ship a little smaller under it */
 @container (max-width:560px){
 #order{left:50%;top:50px;width:max-content;max-width:calc(100% - 28px);transform:translateX(-50%) rotate(-.6deg);padding:8px 14px 5px;font-size:15px;text-align:center}
 #order b{font-size:12px;line-height:1.1;margin:0}
 #shipPos{height:70%}
+#oBtn{margin-left:auto}
 #moon{left:72%!important}#moon svg{margin-top:34px}.cl svg{margin-top:34px}#theatre .cl:nth-of-type(3){display:none}
 #card{top:36%}
 #card .foot{display:grid;grid-template-columns:1fr 1fr;gap:6px}#card .foot .btn{font-size:15px;padding:6px 5px}#card .foot .btn:last-child:nth-child(odd){grid-column:1/-1}
@@ -160,7 +167,7 @@ button{font:inherit;cursor:pointer}
 #card .foot{display:flex;gap:5px}#card .foot .btn{font-size:clamp(11px,4.6cqh,15px);min-height:28px;padding:2px 4px}
 #rules{top:4px;max-height:calc(100% - 8px);width:calc(100% - 12px);font-size:13px;padding:8px 14px;z-index:9}
 }
-@container (max-height:520px){#order.done{display:none}}
+@container (max-height:520px){#order.done,.done #oBtn{display:none}#oBtn{gap:4px}#oBtn i{width:8px;height:8px}}
 @container (max-height:300px) and (max-width:360px){#order{width:42cqw;top:32px;font-size:11px;line-height:1.15;padding:5px 7px 3px}#say,#news{font-size:10.5px;line-height:1.15;padding:2px 10px}.btn{font-size:11.5px;padding:2px 3px}}
 @container (max-height:330px){#map{display:none}#card{grid-template-rows:auto auto auto;align-content:center}}
 .still *, .still{animation:none!important;transition:none!important}
@@ -179,9 +186,9 @@ button{font:inherit;cursor:pointer}
   <g class="cut"><path d="M156 26Q214 62 226 128Q190 136 156 130Z" fill="#f2e4c3"/><path d="M156 82Q190 88 217 96L222 111Q188 104 156 100Z" fill="#c55a3e"/></g>
   <g class="cut"><path d="M138 34Q110 74 96 130Q118 136 138 132Z" fill="#e6d3a8"/></g>
   <path class="cut" d="M150 14Q168 6 184 16Q170 20 150 26Z" fill="#b5402d"/>
-  <g id="crewG" class="pop"><g class="cut"><path d="M176 176V150Q188 140 200 150V176Z" fill="#f4e8cd"/><path d="M176 153H200V156.2H176Z" fill="#b5402d"/><path d="M176 160H200V163.2H176Z" fill="#b5402d"/><path d="M176 167H200V170.2H176Z" fill="#b5402d"/><path d="M178 150Q175 128 188 127Q201 128 198 150Z" fill="#fbf5e6"/><path d="M196 140L208 144L196 147Z" fill="#e08a34"/><circle cx="193" cy="139" r="1.9" fill="#1d2a3a"/><path d="M177 134Q188 118 199 134Z" fill="#b5402d"/><circle cx="188" cy="124" r="3.2" fill="#f4e8cd"/>
-<path d="M204 177V153Q215 143 226 153V177Z" fill="#d9a441"/><path d="M206 155Q203 133 216 132Q229 133 226 155Z" fill="#fbf5e6"/><path d="M224 145L236 149L224 152Z" fill="#e08a34"/><circle cx="221" cy="144" r="1.9" fill="#1d2a3a"/><path d="M205 151Q215 157 226 151L225 156Q215 161 205 156Z" fill="#4c7c80"/><path d="M202 139Q209 127 216 127Q223 127 230 139Q216 134 202 139Z" fill="#d9a441"/></g></g>
-  <g id="capG" class="pop"><g class="cut"><path d="M34 172V130Q52 114 70 130V172Z" fill="#24364f"/><path d="M50 126H54V172H50Z" fill="#d9a441"/><path d="M40 126Q36 100 52 98Q68 100 64 126Q52 134 40 126Z" fill="#fbf5e6"/><path d="M62 108Q80 108 84 114Q76 119 62 117Z" fill="#e08a34"/><circle cx="58" cy="108" r="2.2" fill="#1d2a3a"/><path d="M34 104Q52 78 70 104Q52 97 34 104Z" fill="#1a273a"/><circle cx="52" cy="95" r="3" fill="#d9a441"/></g></g>
+  <g id="crewG" class="pop"><g class="cut" id="gullA"><path d="M176 176V150Q188 140 200 150V176Z" fill="#f4e8cd"/><path d="M176 153H200V156.2H176Z" fill="#b5402d"/><path d="M176 160H200V163.2H176Z" fill="#b5402d"/><path d="M176 167H200V170.2H176Z" fill="#b5402d"/><path d="M178 150Q175 128 188 127Q201 128 198 150Z" fill="#fbf5e6"/><path d="M196 140L208 144L196 147Z" fill="#e08a34"/><circle cx="193" cy="139" r="1.9" fill="#1d2a3a"/><path d="M177 134Q188 118 199 134Z" fill="#b5402d"/><circle cx="188" cy="124" r="3.2" fill="#f4e8cd"/></g>
+<g class="cut" id="gullB"><path d="M204 177V153Q215 143 226 153V177Z" fill="#d9a441"/><path d="M206 155Q203 133 216 132Q229 133 226 155Z" fill="#fbf5e6"/><path d="M224 145L236 149L224 152Z" fill="#e08a34"/><circle cx="221" cy="144" r="1.9" fill="#1d2a3a"/><path d="M205 151Q215 157 226 151L225 156Q215 161 205 156Z" fill="#4c7c80"/><path d="M202 139Q209 127 216 127Q223 127 230 139Q216 134 202 139Z" fill="#d9a441"/></g></g>
+  <g id="capG" class="pop"><g id="wing" style="transform-origin:40px 138px;opacity:0"><path d="M40 131L18 121Q12 117 17 112L31 100L37 107L27 116L42 124L42 142Z" fill="#24364f"/><path d="M27 103.500L31 100L37 107L33 110.500Z" fill="#d9a441"/><path d="M31 100Q36 94 43 97Q42 104 37 107Z" fill="#fbf5e6"/></g><g class="cut"><path d="M34 172V130Q52 114 70 130V172Z" fill="#24364f"/><path d="M50 126H54V172H50Z" fill="#d9a441"/><path d="M40 126Q36 100 52 98Q68 100 64 126Q52 134 40 126Z" fill="#fbf5e6"/><path d="M62 108Q80 108 84 114Q76 119 62 117Z" fill="#e08a34"/><circle cx="58" cy="108" r="2.2" fill="#1d2a3a"/><path d="M34 104Q52 78 70 104Q52 97 34 104Z" fill="#1a273a"/><circle cx="52" cy="95" r="3" fill="#d9a441"/></g></g>
   <g id="crA" class="crate" style="--tx:-90px;--tr:-140deg"></g><g id="crB" class="crate" style="--tx:-60px;--tr:120deg"></g>
   <g class="cut"><path d="M14 152L72 160Q170 172 262 146L290 138Q276 206 236 216H66Q26 204 14 152Z" fill="#b5402d"/></g>
   <path d="M19 166Q140 192 283 156L280 166Q140 203 22 177Z" fill="#f2e4c3"/><path d="M40 197Q150 214 262 193Q250 211 236 216H66Q50 211 40 197Z" fill="#7d2a1e"/>
@@ -192,13 +199,13 @@ button{font:inherit;cursor:pointer}
 </div>
 <div id="lamp"></div><canvas id="rain"></canvas><div id="flash"></div>
 <div id="rows"></div>
-<div id="top"><div id="modes"><button id="dailyBtn" aria-pressed="true"></button><button id="freeBtn" aria-pressed="false">Free play</button></div><div id="right"><button id="muteBtn" aria-pressed="false"></button><button id="rBtn" aria-expanded="false">Rules</button></div></div>
+<div id="top"><div id="modes"><button id="dailyBtn" aria-pressed="true"></button><button id="freeBtn" aria-pressed="false">Free play</button></div><button id="oBtn" aria-expanded="false" aria-controls="order" hidden><i></i>Order</button><div id="right"><button id="muteBtn" aria-pressed="false"></button><button id="rBtn" aria-expanded="false">Rules</button></div></div>
 <div id="order"><b>Harbor's order</b><span id="orderLine"></span></div>
 <div id="deck"><div id="news" role="status" aria-live="polite" hidden></div><div id="say" role="status" aria-live="polite"></div><div id="btns"></div></div>
 <section id="card" class="slip" aria-label="How it went" hidden><div class="head"><div id="total"><div id="score"></div>score</div><div><h2 id="cH"></h2><p id="cO"></p><p id="cP"></p></div></div><svg id="map" role="img"></svg><p id="told" role="status"></p><div class="foot" id="foot"></div></section>
 <section id="rules" class="slip" aria-label="Rules" hidden><ul>
-<li>You have four rolls to find a 6, a 5 and a 4, in that order: your ship, captain and crew. They keep themselves.</li>
-<li>The other two dice are your cargo. The harbor's order, pinned up at the top, says what it's worth.</li>
+<li>You have four rolls to find a 6, a 5, and a 4, in that order: your ship, captain, and crew. They keep themselves.</li>
+<li>The other two dice are your cargo. The harbor's order says what it's worth. After your first roll it folds into the Order button at the top.</li>
 <li>With rolls to spare, you can stop, or roll one or both cargo dice again. The new dice count, even if they're worse.</li>
 <li>Roll both and get two 1s, and the cargo sinks. Score 0.</li>
 <li>In the daily, everyone gets the same dice and the same order. Days are picked so that the crew always arrives with a roll to spare.</li>

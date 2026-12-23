@@ -37,7 +37,7 @@ test("the tile's game-client.js is the same as Contagion's (the kit's)", { skip:
 
 test('the manifest, and every file the page asks for', () => {
   const m = JSON.parse(read('tile', 'manifest.json'));
-  assert.equal(m.name, 'Ship, Captain and Crew');
+  assert.equal(m.name, 'Ship, Captain, and Crew');
   assert.deepEqual(m.sizing, { width: 480, height: 680 });
   const files = readdirSync(path.join(root, 'tile'));
   for (const f of files.filter((n) => /\.(js|html)$/.test(n))) {

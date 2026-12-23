@@ -1,6 +1,6 @@
 {
   "declaration": 2,
-  "name": "Ship, Captain and Crew",
+  "name": "Ship, Captain, and Crew",
   "about": "What this game tile asks of a host, and promises. A host (Raku, or any other) approves this file, the engine and the lexicon copy together, by their CIDs, and may only narrow what is declared here, never widen it. Version 2: a host refuses a declaration with an entry it doesn't know, so nothing is promised here that a host hasn't agreed to keep.",
   "statement": "No network. Saves at most one game a day. Isn't told who you are. Each day's dice are picked so there's always a choice to make.",
   "network": "none",

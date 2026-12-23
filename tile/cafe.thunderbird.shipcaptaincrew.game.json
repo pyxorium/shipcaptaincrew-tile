@@ -4,7 +4,7 @@
   "defs": {
     "main": {
       "type": "record",
-      "description": "One finished daily game of Ship, Captain and Crew (a dice web tile, after House Dice's), saved by its player to their own account. Written by the host page the game ran in, which fills in the game's address and version from the tile it actually ran. Anyone can check it: give the tile's engine.wasm the essentials (day and moves) and it must answer with exactly the other fields (its standard question, std_check_daily). Free games are never saved.",
+      "description": "One finished daily game of Ship, Captain, and Crew (a dice web tile, after House Dice's), saved by its player to their own account. Written by the host page the game ran in, which fills in the game's address and version from the tile it actually ran. Anyone can check it: give the tile's engine.wasm the essentials (day and moves) and it must answer with exactly the other fields (its standard question, std_check_daily). Free games are never saved.",
       "key": "tid",
       "record": {
         "type": "object",

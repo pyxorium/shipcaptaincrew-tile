@@ -1,5 +1,6 @@
 // The scene behind the dice, from the approved mockup (SC14, SC22 to SC25): the sea in WebGL, with a simpler 2D sea when
-// WebGL won't start or drops out; the rain; the ship's rocking; ripples where dice land. Looks only: nothing here
+// WebGL won't start or drops out; the rain; the ship's rocking; ripples where dice land; the
+// little taps (moon, clouds, boat, birds). Looks only: nothing here
 // touches the game. All drawn in code, no pictures and no libraries.
 //
 //   const scene = createScenery(tile, { still });
@@ -104,6 +105,23 @@ function drawRain(w,h){
     for(let j=0;j<4;j++){rx.strokeStyle=`rgba(207,227,234,${(a*(4-j)/4).toFixed(3)})`;const p=j/4*len,e=(j+1)/4*len;rx.beginPath();rx.moveTo(x+p*.2,y-p);rx.lineTo(x+e*.2,y-e);rx.stroke();}
   }
 }
+/* ---------- little pushes: tap the moon, a cloud, the boat or the birds ---------- */
+// Each is a weight on a spring: a tap gives it speed, and it swings and settles by itself. A tap while it is still moving
+// adds to it, up to the limit. Looks only, and nothing moves with reduced motion.
+const spring=(w,c,most)=>({a:0,v:0,w,c,most});                    // w: how quickly it swings, c: how soon it settles
+const swings=$$('.hang').map(e=>e.id==='moon'?spring(4,1.9,16):spring(4.6,1.9,20)),roll=spring(3.1,1.5,11),slosh=spring(3.1,2.2,34);
+function push(o,far,way){const go=Math.abs(o.v)>o.w?Math.sign(o.v):way;o.v+=go*far*o.w;const over=Math.hypot(o.a,o.v/o.w)/o.most;if(over>1){o.a/=over;o.v/=over;}}
+function move(o,dt){for(let i=0;i<3;i++){o.v-=(o.w*o.w*o.a+o.c*o.v)*dt/3;o.a+=o.v*dt/3;}}
+const within=(r,x,y,m=0)=>r.width>0&&x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m,box=e=>e.getBoundingClientRect();
+const hop=(e,delay)=>e.animate(['none','translateY(-17px)','none','translateY(-5px)','none'].map((transform,i)=>({transform,offset:[0,.32,.64,.82,1][i],easing:i%2?'ease-in':'ease-out'})),{duration:620,delay});
+function tapped(x,y){                                             // what was tapped, by name; null when it was only air or water
+  if($('#crewG').classList.contains('in')&&within(box($('#crewG')),x,y,5)){if(!$('#gullA').getAnimations().length&&!$('#gullB').getAnimations().length){hop($('#gullA'),0);hop($('#gullB'),150);}return'crew';}
+  if($('#capG').classList.contains('in')&&within(box($('#capG')),x,y,3)){if(!$('#wing').getAnimations().length)$('#wing').animate([{transform:'rotate(-60deg) scale(.2)',opacity:1,easing:'ease-out'},{transform:'rotate(6deg)',opacity:1,offset:.17},{transform:'none',opacity:1,offset:.24},{transform:'none',opacity:1,offset:.78,easing:'ease-in'},{transform:'rotate(-60deg) scale(.2)',opacity:1}],{duration:1300});return'captain';}
+  if($$('#rock svg>.cut').some(e=>within(box(e),x,y,2))){const r=box($('#rock')),t=box(tile),way=x<r.left+r.width/2?-1:1;push(roll,8*(1+mood.storm*.5),way);push(slosh,24,1);ripple((r.left+r.width/2-t.left)/t.width,(r.bottom-t.top)/t.height+.01,.8);return'boat';}
+  const i=$$('.hang').findIndex(e=>within(box(e.firstElementChild),x,y,4));
+  if(i<0)return null;const e=$$('.hang')[i],r=box(e.firstElementChild);push(swings[i],e.id==='moon'?13:16,x<r.left+r.width/2?-1:1);return e.id==='moon'?'moon':'cloud';
+}
+tile.addEventListener('click',e=>{if(!still&&!e.target.closest('button,a,input,#order,#card,#rules,#rows'))tapped(e.clientX,e.clientY);});
 /* ---------- the clock ---------- */
 const HZ=.69;let clock=0,clockW=0,last=0,kind=glOK?'gl':'2d',raf=0;
 function frame(t){
@@ -115,10 +133,11 @@ function frame(t){
   if(kind==='gl'){gl.viewport(0,0,w,h);gl.uniform2f(U.R,w,h);gl.uniform1f(U.T,clock);gl.uniform1f(U.W,clockW);gl.uniform1f(U.N,mood.night);gl.uniform1f(U.S,mood.storm);gl.uniform1f(U.L,mood.lamp);gl.uniform1f(U.H,HZ);gl.uniform4fv(U.P,rip);gl.drawArrays(gl.TRIANGLES,0,3);}
   else draw2(w,h);
   drawRain(w,h);
-  const s=mood.storm,x=still?0:clockW;
-  $('#rock').style.transform=still?'none':`translateY(${(Math.sin(x*1.1)*2.4*(1+s*3)).toFixed(2)}px) rotate(${(Math.sin(x*.85)*(1.7+s*8)).toFixed(2)}deg)`;
-  $('#wFront').style.transform=`translateX(${((x*13)%120).toFixed(1)}px)`;$('#wBack').style.transform=`translateX(${(-(x*7)%90).toFixed(1)}px)`;
-  $$('.hang').forEach((e,i)=>e.style.transform=`rotate(${(Math.sin(x*.5+i*2)*(1+s*4)).toFixed(2)}deg)`);
+  const s=mood.storm,x=still?0:clockW,wrap=(n,m)=>((n%m)+m)%m;
+  for(const o of[roll,slosh,...swings]){if(still)o.a=o.v=0;else move(o,dt);}
+  $('#rock').style.transform=still?'none':`translateY(${(Math.sin(x*1.1)*2.4*(1+s*3)).toFixed(2)}px) rotate(${(Math.sin(x*.85)*(1.7+s*8)+roll.a).toFixed(2)}deg)`;
+  $('#wFront').style.transform=`translateX(${wrap(x*13+slosh.a,120).toFixed(1)}px)`;$('#wBack').style.transform=`translateX(${(-wrap(x*7+slosh.a*.7,90)).toFixed(1)}px)`;
+  $$('.hang').forEach((e,i)=>e.style.transform=`rotate(${(Math.sin(x*.5+i*2)*(1+s*4)+swings[i].a).toFixed(2)}deg)`);
   const a=$('#glass').getBoundingClientRect(),b=tile.getBoundingClientRect(),l=$('#lamp').style;l.left=a.left+a.width/2-b.left+'px';l.top=a.top+a.height/2-b.top+'px';
   if(!still)raf=requestAnimationFrame(frame);
 }

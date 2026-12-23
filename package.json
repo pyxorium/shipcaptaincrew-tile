@@ -1,7 +1,7 @@
 {
   "name": "shipcaptaincrew-tile",
   "private": true,
-  "description": "Ship, Captain and Crew, a daily dice web tile whose rules run as a WebAssembly engine any host can ask to check a game.",
+  "description": "Ship, Captain, and Crew, a daily dice web tile whose rules run as a WebAssembly engine any host can ask to check a game.",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",

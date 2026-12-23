@@ -1,5 +1,5 @@
-// Publishes Ship, Captain and Crew's lexicon (lexicons\*.json: cafe.thunderbird.shipcaptaincrew.game, a saved game) from thunderbird.cafe.
-// Cosmic Junkyard's script (pyxorium/cosmic-junkyard-tile, after pyxorium/tile-posts'), for Ship, Captain and Crew's names. Run from
+// Publishes Ship, Captain, and Crew's lexicon (lexicons\*.json: cafe.thunderbird.shipcaptaincrew.game, a saved game) from thunderbird.cafe.
+// Cosmic Junkyard's script (pyxorium/cosmic-junkyard-tile, after pyxorium/tile-posts'), for Ship, Captain, and Crew's names. Run from
 // C:\thunderbird-cafe\shipcaptaincrew-tile (Node 22, no packages needed):
 //
 //   node scripts/publish-lexicons.mjs              publish each lexicon that is new or changed

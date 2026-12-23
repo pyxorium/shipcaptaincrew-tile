@@ -1,4 +1,4 @@
-// Ship, Captain and Crew in plain JavaScript: the reference the engine must match, move for move. Written
+// Ship, Captain, and Crew in plain JavaScript: the reference the engine must match, move for move. Written
 // separately from engine/shipcaptaincrew.c, in a different shape (lists and whole histories rather than
 // counters), so the same slip is unlikely in both. The hunt is House Dice's (rollScc: the 6, then the 5, then
 // the 4 lock, the leftmost when two match); the cargo choice, snake eyes, the picked days and the streak are
@@ -144,7 +144,7 @@ export class SccGame {
     };
   }
   label() {
-    return `Ship, Captain and Crew · ${this.day ? `daily, ${MONTHS[Number(this.day.slice(5, 7)) - 1]} ${Number(this.day.slice(8))}` : 'free play'}`;
+    return `Ship, Captain, and Crew · ${this.day ? `daily, ${MONTHS[Number(this.day.slice(5, 7)) - 1]} ${Number(this.day.slice(8))}` : 'free play'}`;
   }
   line() {
     const s = this.look();

@@ -1,5 +1,5 @@
-// Publishes Ship, Captain and Crew (the tile in tile\) from thunderbird.cafe. Prism's scripts/publish-tile.mjs (the Game Host
-// Kit's publish-demo.mjs, after Cosmic Junkyard's revise-tile.mjs), for Ship, Captain and Crew. No packages: run from
+// Publishes Ship, Captain, and Crew (the tile in tile\) from thunderbird.cafe. Prism's scripts/publish-tile.mjs (the Game Host
+// Kit's publish-demo.mjs, after Cosmic Junkyard's revise-tile.mjs), for Ship, Captain, and Crew. No packages: run from
 // C:\thunderbird-cafe\shipcaptaincrew-tile with Node 22 or later.
 //
 //   node scripts/publish-tile.mjs              publish (the first time: a new record) or update it in place after
@@ -32,12 +32,12 @@ export const TILE = 'tile';
 export const PUBLISHED_FILE = join(ROOT, 'published.json');
 /** The approved set: the engine (version 1, built from engine\\shipcaptaincrew.c with clang 18.1.3), the declaration,
  *  and the lexicon copy. */
-export const ENGINE_CID = 'bafkreigggvmgxeapdtvcgkamwqcwyaubokj4mpp45sqtdkcbbdry5prkny';
-export const DECLARATION_CID = 'bafkreicl6jizkn3njjbbzezp3dglfarvpkzpdrywuyssloswtw2makufve';
-export const LEXICON_CID = 'bafkreifo7323flmge6ky77cy6srhunb7ya6x4q2bnd7az2hwp27jpccvye';
+export const ENGINE_CID = 'bafkreiav43lzidbp46hybo2cft2y2jeyhsoogtluwwfs6dyl2gahuwedx4';
+export const DECLARATION_CID = 'bafkreihp6rlkonttbxa4uv37zs4kfjmm3c3pqhzzyvqcnsni2ly2f6oxl4';
+export const LEXICON_CID = 'bafkreiex2hw2dye3dpp63ks7pqsuobynbwxdubpyncnccukxrqnjj56xpu';
 export const LEXICON_ID = 'cafe.thunderbird.shipcaptaincrew.game';
 const BACKUP_DIR = join(ROOT, 'backups');
-// Ship, Captain and Crew's files, as published: its path in the tile, the file here, its content type.
+// Ship, Captain, and Crew's files, as published: its path in the tile, the file here, its content type.
 export const FILES = Object.freeze([
   { path: '/', file: join(TILE, 'index.html'), type: 'text/html' },
   { path: '/engine.wasm', file: join(TILE, 'engine.wasm'), type: 'application/wasm' },
@@ -136,7 +136,7 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
     current = await getJson(fetchImpl, recordUrl(rkey));
     const manifest = current.value && current.value.tile;
     if (!manifest || !manifest.resources) throw new Error("That record isn't a web tile; nothing was changed.");
-    if ((await dagCborCid(manifest)) !== current.value.cid) throw new Error("Ship, Captain and Crew's manifest address doesn't recompute the way this script expects, so it stopped without changing anything.");
+    if ((await dagCborCid(manifest)) !== current.value.cid) throw new Error("Ship, Captain, and Crew's manifest address doesn't recompute the way this script expects, so it stopped without changing anything.");
   }
   const before = current ? current.value.tile : { resources: {} };
 
@@ -174,7 +174,7 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
   });
   if (session.did !== ACCOUNT.did) throw new Error('That app password belongs to a different account; nothing was changed.');
   const auth = { Authorization: `Bearer ${session.accessJwt}` };
-  const ok = (await ask(current ? `Update Ship, Captain and Crew at ${uri}? [y/N] ` : `Publish Ship, Captain and Crew as a new tile from @${ACCOUNT.handle}? [y/N] `)).trim().toLowerCase();
+  const ok = (await ask(current ? `Update Ship, Captain, and Crew at ${uri}? [y/N] ` : `Publish Ship, Captain, and Crew as a new tile from @${ACCOUNT.handle}? [y/N] `)).trim().toLowerCase();
   if (ok !== 'y' && ok !== 'yes') { log('Stopped; nothing was changed.'); return { changed: false, uri }; }
 
   if (current) {
@@ -227,7 +227,7 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
       ...((published && published.earlier) || [])]
     : [];
   writePublished({ ...whole, account: whole.account || { handle: ACCOUNT.handle, did: ACCOUNT.did }, tile: { ...entry, engine: engineCid, declaration: declarationCid, lexicon: lexiconCid, raku: rakuLink(target), earlier } });
-  log(`\nDone. Ship, Captain and Crew is at ${target}, record ${put.cid}.`);
+  log(`\nDone. Ship, Captain, and Crew is at ${target}, record ${put.cid}.`);
   log(`  play it in Raku: ${rakuLink(target)}`);
   log(`  look: https://pdsls.dev/${target}`);
   log('Commit published.json. Delete this app password once you are done with it (Bluesky: Settings > Privacy and security > App passwords).');
